@@ -1,0 +1,81 @@
+/* VERIGATE High-Contrast Editorial design system — shared stylesheet */
+:root {
+  --vg-paper: #FAF9F6;
+  --vg-surface: #FFFFFF;
+  --vg-surface-alt: #F8FAFC;
+  --vg-ink: #0B192C;
+  --vg-ink-muted: #475569;
+  --vg-border-dark: #0B192C;
+  --vg-border-light: #E2E8F0;
+  --vg-signal: #1D4ED8;
+  --vg-signal-hover: #1E40AF;
+  --vg-emerald-op: #059669;
+  --vg-cobalt-op: #1D4ED8;
+  --vg-amber-warn: #D97706;
+  --vg-crimson-err: #E11D48;
+  --vg-font-sans: Pretendard, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  --vg-font-display: Pretendard, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  --vg-font-mono: "JetBrains Mono", monospace;
+}
+body {
+  background-color: #FAF9F6;
+  color: #0B192C;
+  font-family: 'Pretendard', 'Inter', sans-serif;
+  /* editorial column rules: one faint vertical line every 120px */
+  background-image: linear-gradient(to right, rgba(11, 25, 44, 0.035) 1px, transparent 1px);
+  background-size: 120px 100%;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F8FAFC;
+}
+::-webkit-scrollbar-thumb {
+  background: #0B192C;
+}
+
+.tab-active {
+  background-color: #1D4ED8;
+  color: #FFFFFF;
+}
+
+.arch-node {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.arch-node:hover {
+  border-color: #1D4ED8;
+  background-color: #F8FAFC;
+}
+.arch-node.selected {
+  border-color: #1D4ED8 !important;
+  background-color: #EFF6FF !important;
+  box-shadow: inset 4px 0 0 0 #1D4ED8;
+}
+
+/* Packet Simulator Highlights */
+.flow-pass {
+  border-color: #059669 !important;
+  background-color: #ECFDF5 !important;
+  box-shadow: inset 4px 0 0 0 #059669;
+}
+.flow-block {
+  border-color: #E11D48 !important;
+  background-color: #FFF1F2 !important;
+  box-shadow: inset 4px 0 0 0 #E11D48;
+}
+
+@keyframes blink-op {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.live-dot {
+  animation: blink-op 2s infinite;
+}
+
+/* Main nav scroll strip: fade the side where more tabs are hidden (toggled by initMainNavScroll in common.js) */
+.nav-more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.nav-more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.nav-more-left.nav-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }

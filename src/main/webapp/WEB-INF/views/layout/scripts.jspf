@@ -1,0 +1,6 @@
+  <script src="${ctx}/resources/js/common.js"></script>
+  <c:forTokens items="${pageScripts}" delims="," var="script">
+  <script src="${ctx}/resources/js/pages/${script}.js"></script>
+  </c:forTokens>
+</body>
+</html>

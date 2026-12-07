@@ -1,0 +1,16 @@
+  </main>
+
+  <%@ include file="/WEB-INF/views/fragments/legal-modal.jspf" %>
+
+  <!-- Footer -->
+  <footer class="border-t-2 border-borderDark bg-surface mt-12 py-6">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs text-inkMuted">
+      <div>VERIGATE SECURITY API PLATFORM · HIGH-CONTRAST EDITORIAL DESIGN</div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button onclick="openLegalModal('terms')" class="hover:text-ink underline cursor-pointer">이용약관</button>
+        <button onclick="openLegalModal('privacy')" class="hover:text-ink underline cursor-pointer">개인정보·DPA</button>
+        <button onclick="openLegalModal('security')" class="hover:text-ink underline cursor-pointer">보안 백서</button>
+        <a href="${ctx}/status" class="text-emeraldOp font-bold hover:underline">● SYSTEM STATUS (99.98%)</a>
+      </div>
+    </div>
+  </footer>

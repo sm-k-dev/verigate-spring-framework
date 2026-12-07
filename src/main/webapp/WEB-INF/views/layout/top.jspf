@@ -1,0 +1,117 @@
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<c:set var="ctx" value="${pageContext.request.contextPath}"/>
+<c:set var="navBase" value="px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors"/>
+<c:set var="navIdle" value="text-inkMuted hover:text-ink"/>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VERIGATE — ${pageTitle}</title>
+  <meta name="_csrf" content="${_csrf.token}" />
+  <meta name="_csrf_header" content="${_csrf.headerName}" />
+  <!-- Fonts: Pretendard, Inter & JetBrains Mono -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="${ctx}/resources/css/verigate.css" />
+  <link rel="stylesheet" href="${ctx}/resources/css/verigate-utilities.css" />
+</head>
+<body class="min-h-screen flex flex-col selection:bg-signal selection:text-white"
+      data-ctx="${ctx}"
+      data-page="${pageId}"
+      data-signed-in="${not empty currentUser}"
+      data-user-name="${fn:escapeXml(currentUser.displayName)}"
+      data-email="${fn:escapeXml(currentUser.email)}"
+      data-title="${fn:escapeXml(currentUser.title)}"
+      data-org-name="${fn:escapeXml(currentUser.orgName)}"
+      data-tenant-id="${fn:escapeXml(currentUser.tenantId)}"
+      data-role="${fn:escapeXml(currentUser.role)}"
+      data-plan="${fn:escapeXml(currentUser.plan)}"
+      data-demo-password="${fn:escapeXml(demoPassword)}"
+      data-flash-toast="${fn:escapeXml(flashToast)}"
+      data-flash-key="${fn:escapeXml(flashKey)}"
+      data-auth-mode="${fn:escapeXml(authMode)}">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Editorial Masthead -->
+  <header class="sticky top-0 z-40 bg-paper/95 backdrop-blur border-b-2 border-borderDark">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Issue meta strip (hidden on phones to keep the sticky header short) -->
+      <div class="hidden sm:flex items-center justify-between gap-3 py-1.5 border-b border-borderLight font-mono text-[11px] text-inkMuted">
+        <span>VERIGATE SECURITY API PLATFORM · EDITORIAL EDITION</span>
+        <span class="hidden md:inline">SPRING FRAMEWORK 6.2 LEGACY MVC · TENANT ROW-ID + SSRF GUARD</span>
+        <span class="text-emeraldOp font-semibold">● GATEWAY NOMINAL (99.98%)</span>
+      </div>
+
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+
+        <!-- Brand Mark & Spec Tag -->
+        <a href="${ctx}/" class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-ink flex items-center justify-center shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 5H9V7H6V17H9V19H4V5Z" fill="#FFFFFF"/>
+              <path d="M20 5H15V7H18V17H15V19H20V5Z" fill="#FFFFFF"/>
+              <path d="M8.5 9L12 15.5L15.5 9" stroke="#60A5FA" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-xl tracking-tight text-ink">VERIGATE</span>
+            <span class="font-mono text-[10px] font-bold px-2 py-0.5 bg-ink text-white whitespace-nowrap">SUITE v2.0</span>
+          </div>
+        </a>
+
+        <!-- Main navigation: one URL per view -->
+        <nav class="flex items-center gap-1 p-1 bg-surface border border-borderDark overflow-x-auto" aria-label="Main Views">
+          <a href="${ctx}/" class="${navBase += ' ' += (pageId == 'brand' ? 'tab-active' : navIdle)}">01. 브랜드 &amp; 랜딩</a>
+          <a href="${ctx}/architecture" class="${navBase += ' ' += (pageId == 'architecture' ? 'tab-active' : navIdle)}">02. 아키텍처 &amp; 격리</a>
+          <a href="${ctx}/portal" class="${navBase += ' ' += (pageId == 'portal' ? 'tab-active' : navIdle)}">03. 개발자 포털</a>
+          <a href="${ctx}/member" class="${navBase += ' ' += (pageId == 'member' ? 'tab-active' : navIdle)}">04. 회원 &amp; 결제</a>
+          <a href="${ctx}/admin" class="${navBase += ' ' += (pageId == 'admin' ? 'tab-active' : navIdle)}">05. 관리자 콘솔</a>
+          <a href="${ctx}/auth/login" class="${navBase += ' ' += (pageId == 'auth' ? 'tab-active' : navIdle)}">06. 로그인/가입</a>
+          <a href="${ctx}/roadmap" class="${navBase += ' ' += (pageId == 'roadmap' ? 'tab-active' : navIdle)}">07. 로드맵</a>
+          <a href="${ctx}/status" class="${navBase += ' ' += (pageId == 'status' ? 'tab-active' : navIdle)}">08. 상태 &amp; SLA</a>
+        </nav>
+      </div>
+
+      <!-- Persistent Session & Role Context Strip (server-rendered from the SecurityContext) -->
+      <!-- Phones (<640px): one line = name + role + sign-out; email/org/tenant/plan from sm: up (also on 회원 > 프로필) -->
+      <div id="session-context-bar" class="border-t border-borderLight py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+        <c:choose>
+          <c:when test="${not empty currentUser}">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="hidden sm:inline px-1.5 py-0.5 bg-ink text-white font-bold text-[10px]">SESSION</span>
+              <span id="session-user-label" class="font-bold text-ink"><span id="session-user-name"><c:out value="${currentUser.displayName}"/></span><span id="session-user-email" class="hidden sm:inline"> (<c:out value="${currentUser.email}"/>)</span></span>
+              <span class="hidden sm:contents">
+                <span class="text-inkMuted">·</span>
+                <span class="text-inkMuted">ORG:</span>
+                <strong id="session-org-label" class="text-ink"><c:out value="${currentUser.orgName}"/></strong>
+                <code id="session-tenant-label" class="px-1.5 py-0.5 bg-surfaceAlt border border-borderLight text-[11px]"><c:out value="${currentUser.tenantId}"/></code>
+              </span>
+              <span id="session-role-badge" class="px-2 py-0.5 ${currentUser.role == 'PLATFORM_OPS' ? 'bg-ink text-white border border-borderDark' : 'bg-signal text-white'} font-bold text-[10px]"><c:out value="${currentUser.role}"/></span>
+              <span id="session-plan-badge" class="hidden sm:inline px-2 py-0.5 bg-surface border border-borderDark font-semibold text-[10px]"><c:out value="${currentUser.plan}"/> PLAN</span>
+            </div>
+            <form id="logout-form" method="post" action="${ctx}/auth/logout" class="flex items-center gap-2">
+              <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+              <button type="submit" id="session-signout-btn" class="px-2.5 py-0.5 bg-ink hover:bg-crimsonErr text-white text-[10px] font-bold cursor-pointer transition-colors">로그아웃</button>
+            </form>
+          </c:when>
+          <c:otherwise>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="hidden sm:inline px-1.5 py-0.5 bg-ink text-white font-bold text-[10px]">SESSION</span>
+              <span id="session-user-label" class="font-bold text-ink">게스트 (비로그인 상태)</span>
+              <span id="session-role-badge" class="px-2 py-0.5 bg-surfaceAlt text-ink border border-borderLight font-bold text-[10px]">GUEST</span>
+            </div>
+            <a href="${ctx}/auth/login" class="px-2.5 py-0.5 bg-ink hover:bg-signal text-white text-[10px] font-bold transition-colors">로그인</a>
+          </c:otherwise>
+        </c:choose>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">

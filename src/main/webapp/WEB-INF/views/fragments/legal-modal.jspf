@@ -1,0 +1,17 @@
+  <div id="legal-modal" class="hidden fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4">
+    <div class="bg-surface border border-borderDark shadow-editorial max-w-2xl w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-borderLight pb-3">
+        <h3 id="legal-modal-title" class="text-lg font-bold text-ink">VERIGATE 정책 문서</h3>
+        <button onclick="closeLegalModal()" class="font-mono text-xs px-2 py-1 border border-borderLight cursor-pointer">ESC</button>
+      </div>
+      <div class="flex gap-1.5 font-mono text-xs">
+        <button onclick="openLegalModal('terms')" class="px-2.5 py-1 bg-surfaceAlt border border-borderLight font-bold cursor-pointer">이용약관</button>
+        <button onclick="openLegalModal('privacy')" class="px-2.5 py-1 bg-surfaceAlt border border-borderLight font-bold cursor-pointer">개인정보·DPA</button>
+        <button onclick="openLegalModal('security')" class="px-2.5 py-1 bg-surfaceAlt border border-borderLight font-bold cursor-pointer">보안 백서</button>
+      </div>
+      <div id="legal-modal-body" class="p-4 bg-surfaceAlt border border-borderLight text-xs leading-relaxed text-ink max-h-72 overflow-y-auto space-y-2"></div>
+      <div class="flex justify-end">
+        <button onclick="closeLegalModal()" class="px-4 py-2 bg-ink text-white font-mono text-xs font-bold cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>

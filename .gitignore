@@ -1,0 +1,10 @@
+target/
+*.class
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# local-only overrides (secrets, real DB credentials)
+application-local.properties
+application-local.yml

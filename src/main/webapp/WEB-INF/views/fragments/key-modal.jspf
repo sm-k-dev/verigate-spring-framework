@@ -1,0 +1,36 @@
+  <div id="key-modal" class="hidden fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4">
+    <div class="bg-surface border border-borderDark shadow-editorial max-w-md w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-borderLight pb-3">
+        <h3 class="text-lg font-bold text-ink">새 API Key 발급</h3>
+        <button onclick="closeNewKeyModal()" class="font-mono text-xs px-2 py-1 border border-borderLight cursor-pointer">ESC</button>
+      </div>
+      <div class="space-y-4 font-mono text-xs">
+        <div>
+          <label class="block font-bold text-ink mb-1">키 식별 이름</label>
+          <input id="input-key-name" type="text" placeholder="예: prod-ci-scanner" class="w-full px-3 py-2 bg-surfaceAlt border border-borderLight text-ink" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="input-key-env" class="px-2.5 py-2 bg-surfaceAlt border border-borderLight text-ink">
+            <option value="live">LIVE (vg_live_)</option>
+            <option value="test">TEST (vg_test_)</option>
+          </select>
+          <select id="input-key-rate" class="px-2.5 py-2 bg-surfaceAlt border border-borderLight text-ink">
+            <option value="120 req/m">120 req/m</option>
+            <option value="30 req/m">30 req/m</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 p-2 bg-surfaceAlt border border-borderLight cursor-pointer"><input type="checkbox" class="scope-cb accent-signal" value="domain:inspect" checked /><span>domain:inspect</span></label>
+          <label class="flex items-center gap-2 p-2 bg-surfaceAlt border border-borderLight cursor-pointer"><input type="checkbox" class="scope-cb accent-signal" value="reliability:probe" checked /><span>reliability:probe</span></label>
+          <label class="flex items-center gap-2 p-2 bg-surfaceAlt border border-borderLight cursor-pointer"><input type="checkbox" class="scope-cb accent-signal" value="secret:scan" checked /><span>secret:scan</span></label>
+          <label class="flex items-center gap-2 p-2 bg-surfaceAlt border border-borderLight cursor-pointer"><input type="checkbox" class="scope-cb accent-signal" value="webhook:verify" /><span>webhook:verify</span></label>
+          <label class="flex items-center gap-2 p-2 bg-surfaceAlt border border-borderLight cursor-pointer"><input type="checkbox" class="scope-cb accent-signal" value="sentinel:write" /><span>sentinel:write</span></label>
+          <label class="flex items-center gap-2 p-2 bg-surfaceAlt border border-borderLight cursor-pointer"><input type="checkbox" class="scope-cb accent-signal" value="security:eval" /><span>security:eval</span></label>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-borderLight">
+        <button onclick="closeNewKeyModal()" class="px-4 py-2 bg-surfaceAlt border border-borderLight font-mono text-xs cursor-pointer">취소</button>
+        <button onclick="createNewApiKey()" class="px-4 py-2 bg-signal text-white font-mono text-xs font-bold cursor-pointer">발급 생성</button>
+      </div>
+    </div>
+  </div>
