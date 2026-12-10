@@ -4,7 +4,7 @@ import io.verigate.apikey.ApiKeyService;
 import io.verigate.apikey.IssuedKey;
 import io.verigate.common.audit.AuditService;
 import io.verigate.common.web.ApiException;
-import org.springframework.http.HttpStatus;
+import io.verigate.common.web.ErrorCode;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,10 +42,10 @@ public class SignupService {
     public SignupResult signup(SignupForm form) {
         String email = form.email().trim().toLowerCase(Locale.ROOT);
         if (accountMapper.existsByEmail(email)) {
-            throw new ApiException(HttpStatus.CONFLICT, "EMAIL_TAKEN", "이미 가입된 이메일입니다.");
+            throw new ApiException(ErrorCode.EMAIL_TAKEN, "이미 가입된 이메일입니다.");
         }
         if (accountMapper.existsTenantByOrgName(form.orgName())) {
-            throw new ApiException(HttpStatus.CONFLICT, "ORG_TAKEN", "이미 사용 중인 조직 이름입니다.");
+            throw new ApiException(ErrorCode.ORG_TAKEN, "이미 사용 중인 조직 이름입니다.");
         }
         byte[] id = new byte[4];
         random.nextBytes(id);
