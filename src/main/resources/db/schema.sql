@@ -41,6 +41,10 @@ CREATE TABLE IF NOT EXISTS audit_log (
     tenant_id   VARCHAR(32),
     actor       VARCHAR(200),
     action      VARCHAR(50)  NOT NULL,
+    result      VARCHAR(10)  NOT NULL DEFAULT 'SUCCESS',
     target      VARCHAR(300),
+    request_id  VARCHAR(64),
+    ip          VARCHAR(45),
     created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_audit_log_tenant ON audit_log (tenant_id, id);

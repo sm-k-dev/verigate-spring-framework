@@ -1,5 +1,6 @@
 package io.verigate.apikey;
 
+import io.verigate.common.audit.AuditAction;
 import io.verigate.common.audit.AuditService;
 import io.verigate.common.web.ApiException;
 import io.verigate.common.web.ErrorCode;
@@ -53,7 +54,7 @@ public class ApiKeyService {
         row.ratePerMinute = ratePerMinute;
         row.expiresAt = LocalDate.now().plusDays(VALID_DAYS);
         mapper.insert(row);
-        auditService.record(tenantId, actor, "ISSUE_API_KEY", row.keyPrefix + " (" + row.name + ")");
+        auditService.record(tenantId, actor, AuditAction.ISSUE_API_KEY, row.keyPrefix + " (" + row.name + ")");
         return new IssuedKey(ApiKeyView.from(mapper.findByTenantAndId(tenantId, row.id)), raw);
     }
 
@@ -75,7 +76,7 @@ public class ApiKeyService {
     public ApiKeyView revoke(String tenantId, String actor, long id) {
         ApiKey key = require(tenantId, id);
         mapper.revoke(tenantId, id);
-        auditService.record(tenantId, actor, "REVOKE_API_KEY", key.getKeyPrefix() + " (" + key.getName() + ")");
+        auditService.record(tenantId, actor, AuditAction.REVOKE_API_KEY, key.getKeyPrefix() + " (" + key.getName() + ")");
         return ApiKeyView.from(mapper.findByTenantAndId(tenantId, id));
     }
 
@@ -88,7 +89,7 @@ public class ApiKeyService {
         String env = key.getKeyPrefix().startsWith("vg_test_") ? "test" : "live";
         String raw = generate(env);
         mapper.rotate(tenantId, id, prefixOf(raw), sha256(raw), LocalDate.now().plusDays(VALID_DAYS));
-        auditService.record(tenantId, actor, "ROTATE_API_KEY", key.getName() + " -> " + prefixOf(raw));
+        auditService.record(tenantId, actor, AuditAction.ROTATE_API_KEY, key.getName() + " -> " + prefixOf(raw));
         return new IssuedKey(ApiKeyView.from(mapper.findByTenantAndId(tenantId, id)), raw);
     }
 
