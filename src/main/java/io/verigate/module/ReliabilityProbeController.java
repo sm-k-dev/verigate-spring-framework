@@ -2,9 +2,9 @@ package io.verigate.module;
 
 import io.verigate.common.ssrf.SsrfGuard;
 import io.verigate.common.web.ApiException;
+import io.verigate.common.web.ErrorCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,7 +46,7 @@ public class ReliabilityProbeController {
         try {
             uri = URI.create(req.url().trim());
         } catch (IllegalArgumentException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_URL", "URL 형식이 올바르지 않습니다.");
+            throw new ApiException(ErrorCode.INVALID_URL, "URL 형식이 올바르지 않습니다.");
         }
         ssrfGuard.resolveUrl(uri); // NOTE: HttpClient resolves again → small DNS-rebinding window remains
 

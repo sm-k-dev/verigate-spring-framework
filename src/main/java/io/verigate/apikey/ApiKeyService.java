@@ -2,6 +2,7 @@ package io.verigate.apikey;
 
 import io.verigate.common.audit.AuditService;
 import io.verigate.common.web.ApiException;
+import io.verigate.common.web.ErrorCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,7 +83,7 @@ public class ApiKeyService {
     public IssuedKey rotate(String tenantId, String actor, long id) {
         ApiKey key = require(tenantId, id);
         if (!"ACTIVE".equals(key.getStatus())) {
-            throw new ApiException(HttpStatus.CONFLICT, "KEY_REVOKED", "폐기된 키는 로테이션할 수 없습니다.");
+            throw new ApiException(ErrorCode.KEY_REVOKED, HttpStatus.CONFLICT, "폐기된 키는 로테이션할 수 없습니다.");
         }
         String env = key.getKeyPrefix().startsWith("vg_test_") ? "test" : "live";
         String raw = generate(env);
@@ -110,7 +111,7 @@ public class ApiKeyService {
     private ApiKey require(String tenantId, long id) {
         ApiKey key = mapper.findByTenantAndId(tenantId, id);
         if (key == null) { // other tenant's key looks exactly like a missing key
-            throw new ApiException(HttpStatus.NOT_FOUND, "KEY_NOT_FOUND", "API Key를 찾을 수 없습니다.");
+            throw new ApiException(ErrorCode.KEY_NOT_FOUND, "API Key를 찾을 수 없습니다.");
         }
         return key;
     }
