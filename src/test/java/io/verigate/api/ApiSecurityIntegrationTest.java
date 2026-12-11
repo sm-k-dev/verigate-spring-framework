@@ -3,6 +3,7 @@ package io.verigate.api;
 import io.verigate.common.security.VerigateUser;
 import io.verigate.config.RootConfig;
 import io.verigate.config.WebMvcConfig;
+import io.verigate.apikey.ApiKeyService;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -62,6 +66,28 @@ class ApiSecurityIntegrationTest {
         VerigateUser user = new VerigateUser(1, "jihoon.seo@acme-fintech.kr", null, "서지훈", "Lead",
                 "ORG_ADMIN", "ten_9f8a2c4e", "acme-fintech-kr", "PRO", true);
         return authentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
+    }
+
+    @Test
+    @Transactional
+    void keyListOnlyshowCurrentTenantKeys(@Autowired ApiKeyService keys) throws Exception {
+        //1. A회사에 키를 발급하고, 발급된 키의 번호를 기억한다.
+        long companyAKeyId = keys.issue(
+                "ten_9f8a2c4e", "test", "company-a", "test",
+                60, List.of("secret:scan")
+        ).key().id();
+
+        //2. B회사에도 키를 발급하고, 그 키의 번호를 기억한다.
+        long companyBKeyId = keys.issue(
+                "ten_00000001", "tset", "company-b", "test",
+                60, List.of("secret:scan")
+        ).key().id();
+
+        //3.  A회사 관리자로 키 목록을 열어서 두 키가 어떻게 보이는지 확인한다.
+        mvc.perform(get("/portal/api/keys").with(orgAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + companyAKeyId + ")]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == " + companyBKeyId + ")]").isEmpty());
     }
 
     @Test
