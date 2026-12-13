@@ -70,7 +70,7 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
-    void keyListOnlyshowCurrentTenantKeys(@Autowired ApiKeyService keys) throws Exception {
+    void keyListOnlyshowsCurrentTenantKeys(@Autowired ApiKeyService keys) throws Exception {
         //1. A회사에 키를 발급하고, 발급된 키의 번호를 기억한다.
         long companyAKeyId = keys.issue(
                 "ten_9f8a2c4e", "test", "company-a", "test",
@@ -79,7 +79,7 @@ class ApiSecurityIntegrationTest {
 
         //2. B회사에도 키를 발급하고, 그 키의 번호를 기억한다.
         long companyBKeyId = keys.issue(
-                "ten_00000001", "tset", "company-b", "test",
+                "ten_00000001", "test", "company-b", "test",
                 60, List.of("secret:scan")
         ).key().id();
 
