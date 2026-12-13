@@ -29,6 +29,10 @@ public enum ErrorCode {
     INVALID_PARAMETER(HttpStatus.BAD_REQUEST, "요청 파라미터의 형식이 올바르지 않습니다."),
     INVALID_URL(HttpStatus.BAD_REQUEST, "URL 형식이 올바르지 않습니다."),
     SSRF_TARGET_BLOCKED(HttpStatus.UNPROCESSABLE_ENTITY, "허용되지 않는 대상입니다."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "허용되지 않는 HTTP 메서드입니다."),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type입니다."),
+    NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "요청한 응답 형식(Accept)을 제공할 수 없습니다."),
 
     // ── 업무 오류 ──
     KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "API Key를 찾을 수 없습니다."),
