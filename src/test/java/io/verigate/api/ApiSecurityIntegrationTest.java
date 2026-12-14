@@ -70,7 +70,7 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
-    void keyListOnlyshowsCurrentTenantKeys(@Autowired ApiKeyService keys) throws Exception {
+    void keyListOnlyShowsCurrentTenantKeys(@Autowired ApiKeyService keys) throws Exception {
         //1. A회사에 키를 발급하고, 발급된 키의 번호를 기억한다.
         long companyAKeyId = keys.issue(
                 "ten_9f8a2c4e", "test", "company-a", "test",
@@ -88,6 +88,88 @@ class ApiSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == " + companyAKeyId + ")]").isNotEmpty())
                 .andExpect(jsonPath("$[?(@.id == " + companyBKeyId + ")]").isEmpty());
+    }
+
+    @Test
+    @Transactional
+    void cannotRevokeOtherTenantKey(@Autowired ApiKeyService keys) throws Exception {
+        //1. B회사에 API Key를 발급한다.
+        var companyBKey = keys.issue(
+                "ten_00000001", "test", "company-b", "test",
+                60, List.of("secret:scan")
+        );
+
+        //2. B회사의 키 번호와 원본 키를 저장한다.
+        long companyBKeyId = companyBKey.key().id();
+        String rawKey = companyBKey.rawKey();
+
+        //3. A회사 관리자가 B회사의 API Key 폐기를 시도한다.
+        mvc.perform(post("/portal/api/keys/{id}/revoke", companyBKeyId)
+                        .with(orgAdmin())
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("KEY_NOT_FOUND"));
+
+        //4. B회사의 기존 API Key가 여전히 정상 작동하는지 확인한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+    }
+
+    @Test
+    @Transactional
+    void cannotRotateOtherTenantKey(@Autowired ApiKeyService keys) throws Exception {
+        //1. B회사에 API Key를 발급한다.
+        var companyBKey = keys.issue(
+                "ten_00000001", "test", "company-b", "test",
+                60, List.of("secret:scan")
+        );
+
+        //2. B회사의 키 번호와 원본 키를 저장한다.
+        long companyBKeyId = companyBKey.key().id();
+        String rawKey = companyBKey.rawKey();
+
+        //3. A회사 관리자가 B회사의 API Key 로테이션을 시도한다.
+        mvc.perform(post("/portal/api/keys/{id}/rotate", companyBKeyId)
+                        .with(orgAdmin())
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("KEY_NOT_FOUND"));
+
+        //4. B회사의 기존 API Key가 교체되지 않았는지 확인한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+    }
+
+    @Test
+    @Transactional
+    void cannotRotateRevokedKey(@Autowired ApiKeyService keys) throws Exception {
+        //1. A회사에 API Key를 발급한다.
+        long companyAKeyId = keys.issue(
+                "ten_9f8a2c4e", "test", "company-a", "test",
+                60, List.of("secret:scan")
+        ).key().id();
+
+        //2. A회사 관리자가 자신의 API Key를 폐기한다.
+        mvc.perform(post("/portal/api/keys/{id}/revoke", companyAKeyId)
+                        .with(orgAdmin())
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REVOKED"));
+
+        //3. 이미 폐기된 API Key의 로테이션을 시도한다.
+        mvc.perform(post("/portal/api/keys/{id}/rotate", companyAKeyId)
+                        .with(orgAdmin())
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("KEY_REVOKED"));
     }
 
     @Test
