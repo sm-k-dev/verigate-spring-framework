@@ -1,6 +1,7 @@
 package io.verigate.common.web;
 
 import io.verigate.common.ssrf.SsrfBlockedException;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -8,12 +9,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -22,13 +28,15 @@ import java.util.stream.Collectors;
  * REST 컨트롤러(/v1/** 와 /portal/api/**)의 JSON 오류 응답.
  *
  * <p>주의: 이 어드바이스는 {@code @RestController}에서 난 예외에만 적용된다. 컨트롤러까지 가지 못한 오류
- * (없는 경로 404, 허용되지 않는 메서드 405, 지원하지 않는 Content-Type 415)는 여기서 잡히지 않는다.
+ * (없는 경로 404, 허용되지 않는 메서드 405)는 {@link ApiProtocolExceptionHandler}가 맡는다.
  * 보안 필터 단계의 오류는 {@code ApiErrorWriter}가 같은 {@link ErrorCode}로 쓴다.
  */
 @RestControllerAdvice(annotations = org.springframework.web.bind.annotation.RestController.class)
 public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    private final ApiProtocolExceptionHandler protocol = new ApiProtocolExceptionHandler();
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handleApi(ApiException e, HttpServletRequest req) {
@@ -92,6 +100,21 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException e, HttpServletRequest req) {
         return body(ErrorCode.INVALID_PARAMETER, "파라미터 '" + e.getName() + "'의 형식이 올바르지 않습니다.", req);
+    }
+
+    /**
+     * 컨트롤러 인자를 만들다 난 표준 4xx(415 Content-Type, 406 Accept 등). 아래 안전망(Exception)이 이걸 500으로
+     * 바꿔버리지 않도록 같은 처리를 여기서도 한다. 로직은 {@link ApiProtocolExceptionHandler}와 공유한다.
+     */
+    @ExceptionHandler({
+            HttpRequestMethodNotSupportedException.class,
+            HttpMediaTypeNotSupportedException.class,
+            HttpMediaTypeNotAcceptableException.class,
+            NoHandlerFoundException.class,
+            NoResourceFoundException.class
+    })
+    ResponseEntity<ApiError> handleProtocol(ServletException e, HttpServletRequest req) throws ServletException {
+        return protocol.handle(e, req);
     }
 
     /** 예상하지 못한 오류. 예외 메시지는 응답에 싣지 않고(내부 정보 노출 방지) 로그에만 남긴다. */
