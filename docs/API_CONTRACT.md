@@ -9,6 +9,7 @@
   "message": "email: 올바른 이메일 형식이어야 합니다",
   "path": "/api/signup",
   "timestamp": "2026-12-10T12:00:00+09:00",
+  "requestId": "b3f1c2e4-...",
   "errors": [{ "field": "email", "message": "올바른 이메일 형식이어야 합니다" }]
 }
 ```
@@ -20,6 +21,7 @@
 | `message` | 사람이 읽는 설명. 문구는 바뀔 수 있으니 분기에 쓰지 않는다 |
 | `path` | 요청 경로 |
 | `timestamp` | ISO-8601 (오프셋 포함) |
+| `requestId` | 요청 추적 번호. 응답 헤더 `X-Request-Id`와 같은 값이고 서버 로그에도 찍힌다. 문의 시 이 번호를 알려 주면 로그를 바로 찾는다. 클라이언트가 `X-Request-Id`를 보내면(영문·숫자·`._-`, 64자 이하) 그대로 쓰고, 아니면 서버가 새로 만든다 |
 | `errors` | 입력 검증 실패 시에만 존재. 필드별 위반 목록 |
 
 ## 오류 코드
@@ -42,6 +44,10 @@
 | INVALID_PARAMETER | 400 | 파라미터 타입 불일치 | 처리기 |
 | INVALID_URL | 400 | URL 형식 오류 | ReliabilityProbeController |
 | SSRF_TARGET_BLOCKED | 422 | 내부망 등 차단 대상 | 처리기 |
+| NOT_FOUND | 404 | 없는 API 경로 | 프로토콜 처리기 |
+| METHOD_NOT_ALLOWED | 405 | 허용되지 않는 HTTP 메서드 (`Allow` 헤더 포함) | 프로토콜 처리기 |
+| UNSUPPORTED_MEDIA_TYPE | 415 | 지원하지 않는 Content-Type | 처리기 |
+| NOT_ACCEPTABLE | 406 | 제공할 수 없는 Accept | 처리기 |
 | KEY_NOT_FOUND | 404 | API Key 없음 | ApiKeyService |
 | EMAIL_TAKEN | 409 | 이미 가입된 이메일 | SignupService |
 | ORG_TAKEN | 409 | 이미 쓰는 조직 이름 | SignupService |
@@ -52,7 +58,6 @@
 기존 동작을 유지하려고 `new ApiException(ErrorCode.KEY_REVOKED, HttpStatus.CONFLICT, ...)`로 상태를 덮어썼다.
 팀에서 코드를 분리할지(예: `KEY_ALREADY_REVOKED`) 정하면 정리한다.
 
-## 아직 다루지 않는 것 (후속 작업)
-- 핸들러가 없는 요청(404/405/415)은 `@RestControllerAdvice(annotations = RestController.class)` 범위 밖이라 이 형식이 아니다.
-- 요청 추적용 `requestId` 없음.
-- 보안 필터 오류는 `ApiErrorWriter`가 같은 형식으로 쓰지만, 처리기와 코드가 두 군데로 나뉘어 있다.
+## 알려 두는 범위
+- 404/405/415/406은 **API 경로(`/v1/**`, `/portal/api/**`)에서만** 이 형식이다. 화면(JSP) 경로의 오류는 기존 오류 페이지 방식 그대로다.
+- 보안 필터 오류는 `ApiErrorWriter`, 컨트롤러 구간 오류는 `ApiExceptionHandler`/`ApiProtocolExceptionHandler`가 쓴다. 둘 다 같은 `ErrorCode`·`ApiError`를 쓰므로 형식이 같다.
