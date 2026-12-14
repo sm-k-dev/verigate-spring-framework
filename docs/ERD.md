@@ -167,9 +167,14 @@ erDiagram
 | `id` | BIGINT | PK | 자동 증가 |
 | `tenant_id` | VARCHAR(32) | (FK 없음) | 대상 조직. 비어 있으면 플랫폼 전체 작업 |
 | `actor` | VARCHAR(200) | | 작업한 사람의 이메일 |
-| `action` | VARCHAR(50) | | 지금 기록되는 값: `SIGNUP`, `ISSUE_API_KEY`, `REVOKE_API_KEY`, `ROTATE_API_KEY` |
-| `target` | VARCHAR(300) | | 대상 (예: `vg_live_98a1 (prod-backend)`) |
+| `action` | VARCHAR(50) | | 작업 종류. `AuditAction` enum 이름: `SIGNUP`, `ISSUE_API_KEY`, `REVOKE_API_KEY`, `ROTATE_API_KEY` |
+| `result` | VARCHAR(10) | | `SUCCESS` / `FAILURE` (기본 `SUCCESS`). 실패한 시도도 남긴다 |
+| `target` | VARCHAR(300) | | 대상 (예: `vg_live_98a1 (prod-backend)`). 키 원문처럼 보이는 값은 접두사만 남기고 가린다 |
+| `request_id` | VARCHAR(64) | | 요청 추적 번호 (`X-Request-Id`). 요청 밖에서 기록하면 비어 있음 |
+| `ip` | VARCHAR(45) | | 연결된 상대 IP (IPv6 포함 길이). `X-Forwarded-For`는 위조 가능해서 쓰지 않음 |
 | `created_at` | TIMESTAMP | | 기록 시각 |
+
+인덱스 `idx_audit_log_tenant (tenant_id, id)`: 조직별 최신순 조회용.
 
 **FK를 걸지 않은 이유**: 감사 기록은 조직이나 계정이 지워진 뒤에도 남아야 합니다. FK를 걸면 조직 삭제가 막히거나 기록이 같이 지워집니다. 그래서 `actor`에도 계정 ID 대신 이메일을 그대로 남깁니다.
 
