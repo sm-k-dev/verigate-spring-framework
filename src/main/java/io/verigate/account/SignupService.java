@@ -2,6 +2,7 @@ package io.verigate.account;
 
 import io.verigate.apikey.ApiKeyService;
 import io.verigate.apikey.IssuedKey;
+import io.verigate.common.audit.AuditAction;
 import io.verigate.common.audit.AuditService;
 import io.verigate.common.web.ApiException;
 import io.verigate.common.web.ErrorCode;
@@ -55,7 +56,7 @@ public class SignupService {
         accountMapper.insertAccount(tenantId, email, passwordEncoder.encode(form.password()),
                 form.displayName().trim(), "Workspace Owner", "ORG_ADMIN");
         IssuedKey starter = apiKeyService.issue(tenantId, email, form.orgName() + "-starter-key", "live", 60, STARTER_SCOPES);
-        auditService.record(tenantId, email, "SIGNUP", form.orgName());
+        auditService.record(tenantId, email, AuditAction.SIGNUP, form.orgName());
         return new SignupResult(tenantId, email, starter);
     }
 }
