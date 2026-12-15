@@ -28,6 +28,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -170,6 +171,32 @@ class ApiSecurityIntegrationTest {
                         .with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("KEY_REVOKED"));
+    }
+
+    @Test
+    @Transactional
+    void rateLimitHeadersAndRetryAfterOn429(@Autowired ApiKeyService keys) throws Exception {
+        // given: 분당 1회만 허용하는 새 키 (새 키라 다른 테스트의 호출 횟수와 섞이지 않는다)
+        String rawKey = keys.issue("ten_9f8a2c4e", "test", "rate-limit-it", "test",
+                1, List.of("secret:scan")).rawKey();
+
+        // when: 첫 호출 → then: 통과하고 남은 횟수 0을 알려 준다
+        mvc.perform(post("/v1/secret/scan").header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-RateLimit-Limit", "1"))
+                .andExpect(header().string("X-RateLimit-Remaining", "0"))
+                .andExpect(header().exists("X-RateLimit-Reset"))
+                .andExpect(header().doesNotExist("Retry-After"));
+
+        // when: 같은 분 안의 두 번째 호출 → then: 429 + 언제 다시 해도 되는지 알려 준다
+        // (분 경계에 걸려 창이 바뀌면 통과할 수 있지만, 한 테스트 안의 두 호출 사이라 사실상 일어나지 않는다)
+        mvc.perform(post("/v1/secret/scan").header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"clean\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error").value("RATE_LIMITED"))
+                .andExpect(header().string("X-RateLimit-Remaining", "0"))
+                .andExpect(header().exists("Retry-After"));
     }
 
     @Test

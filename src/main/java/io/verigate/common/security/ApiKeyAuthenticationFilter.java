@@ -58,9 +58,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             errorWriter.write(request, response, ErrorCode.TENANT_SUSPENDED, "정지된 테넌트입니다.");
             return;
         }
-        long retryAfter = rateLimiter.tryAcquire(key.getId(), key.getRatePerMinute());
-        if (retryAfter > 0) {
-            response.setHeader("Retry-After", String.valueOf(retryAfter));
+        RateLimiter.Decision rate = rateLimiter.tryAcquire(key.getId(), key.getRatePerMinute());
+        // 통과·거절 모두 한도 정보를 알려 줘서, 클라이언트가 429를 맞기 전에 속도를 조절할 수 있게 한다.
+        response.setHeader("X-RateLimit-Limit", String.valueOf(rate.limit()));
+        response.setHeader("X-RateLimit-Remaining", String.valueOf(rate.remaining()));
+        response.setHeader("X-RateLimit-Reset", String.valueOf(rate.resetSeconds()));
+        if (!rate.allowed()) {
+            response.setHeader("Retry-After", String.valueOf(rate.resetSeconds()));
             errorWriter.write(request, response, ErrorCode.RATE_LIMITED,
                     "분당 호출 한도(" + key.getRatePerMinute() + " req/m)를 초과했습니다.");
             return;

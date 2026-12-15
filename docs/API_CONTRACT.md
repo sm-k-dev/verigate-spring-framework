@@ -58,6 +58,20 @@
 기존 동작을 유지하려고 `new ApiException(ErrorCode.KEY_REVOKED, HttpStatus.CONFLICT, ...)`로 상태를 덮어썼다.
 팀에서 코드를 분리할지(예: `KEY_ALREADY_REVOKED`) 정하면 정리한다.
 
+## 요청 제한 헤더 (`/v1/**`)
+
+인증된 키로 호출하면 **성공·429 모두** 아래 헤더가 붙는다. 한도는 키마다 분 단위(고정 창, UTC 기준 매 분 0초에 초기화)로 센다.
+
+| 헤더 | 설명 | 예 |
+|---|---|---|
+| `X-RateLimit-Limit` | 이 키의 분당 한도 (`api_key.rate_per_minute`) | `60` |
+| `X-RateLimit-Remaining` | 이번 호출 이후 이번 분에 더 보낼 수 있는 횟수 (최소 0) | `59` |
+| `X-RateLimit-Reset` | 이번 분이 끝날 때까지 남은 **초** (1~60, 올림) | `42` |
+| `Retry-After` | **429일 때만**. 다시 호출해도 되는 시점까지 남은 초. `X-RateLimit-Reset`과 같은 값 | `42` |
+
+401/403(키 없음·잘못된 키·폐기·만료·정지 테넌트)은 한도를 세기 전에 거절되므로 이 헤더가 없다.
+서버가 여러 대가 되면 카운터를 Redis로 옮겨야 한다 (지금은 서버 메모리).
+
 ## 알려 두는 범위
 - 404/405/415/406은 **API 경로(`/v1/**`, `/portal/api/**`)에서만** 이 형식이다. 화면(JSP) 경로의 오류는 기존 오류 페이지 방식 그대로다.
 - 보안 필터 오류는 `ApiErrorWriter`, 컨트롤러 구간 오류는 `ApiExceptionHandler`/`ApiProtocolExceptionHandler`가 쓴다. 둘 다 같은 `ErrorCode`·`ApiError`를 쓰므로 형식이 같다.
