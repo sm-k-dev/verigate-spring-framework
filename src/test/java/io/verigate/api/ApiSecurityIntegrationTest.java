@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.ContextHierarchy;
@@ -20,10 +21,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
 
+import javax.sql.DataSource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -276,6 +281,84 @@ class ApiSecurityIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"clean\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("KEY_REVOKED"));
+    }
+
+    @Test
+    @Transactional
+    void expiredKeyIsRejected(@Autowired ApiKeyService keys,
+                              @Autowired DataSource dataSource) throws Exception {
+
+        //1. A회사에 테스트용 API Key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "expired-key-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        long keyId = issuedKey.key().id();
+        String rawKey = issuedKey.rawKey();
+
+        //2. 발급한 API Key의 만료일을 어제로 변경한다.
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+
+        int updatedRows = jdbcTemplate.update(
+                "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
+                LocalDate.now().minusDays(1),
+                "ten_9f8a2c4e",
+                keyId
+        );
+
+        assertEquals(1, updatedRows);
+
+        //3. 만료된 API Key로 API를 호출한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("KEY_EXPIRED"));
+    }
+
+    @Test
+    @Transactional
+    void keyExpiringTodayIsStillValid(@Autowired ApiKeyService keys,
+                                      @Autowired DataSource dataSource) throws Exception {
+
+        // 1. A회사에 테스트용 API Key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "today-expiration-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        long keyId = issuedKey.key().id();
+        String rawKey = issuedKey.rawKey();
+
+        // 2. 발급한 API Key의 만료일을 오늘로 변경한다.
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+
+        int updatedRows = jdbcTemplate.update(
+                "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
+                LocalDate.now(),
+                "ten_9f8a2c4e",
+                keyId
+        );
+
+        assertEquals(1, updatedRows);
+
+        // 3. 만료일 당일에는 API 호출에 성공해야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
     }
 
     @Test
