@@ -316,12 +316,13 @@ class ApiSecurityIntegrationTest {
 
         assertNotEquals(oldRawKey, newRawKey);
 
-        // 5. 로테이션 이후 기존 키로 API 호출이 불가능해야 한다.
+        // 5. 로테이션 이후 기존 키는 등록되지 않은 키로 처리되어야 한다.
         mvc.perform(post("/v1/secret/scan")
                         .header("X-API-Key", oldRawKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"clean\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("INVALID_API_KEY"));
 
         // 6. 신규 키로 API 호출에 성공한다.
         mvc.perform(post("/v1/secret/scan")
