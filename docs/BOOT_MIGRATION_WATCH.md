@@ -30,7 +30,7 @@ Framework `main`에 병합될 때마다 아래 표에 한 줄씩 추가한다. �
 1. **오류는 `ErrorCode`에만 추가한다.** 이름은 두 저장소가 같고, 응답 모양만 다르다(`$.error` ↔ `$.code`). 문자열로 코드를 직접 만들지 않는다.
 2. **감사 로그 작업 종류는 `AuditAction`에만 추가한다.** 문자열을 직접 넘기지 않는다.
 3. **`docs/API_CONTRACT.md`를 함께 고친다.** 오류 코드나 응답 헤더를 바꾸면 계약 문서도 같은 PR에서 바꾼다. Boot가 같은 문서를 따라간다.
-4. **DB 스키마를 바꾸면 사전 공유한다.** `schema.sql`은 두 저장소에 같은 내용으로 있고 `db/`는 `@sanghui4542-ship-it`님이 코드 오너다.
+4. **DB 스키마를 바꾸면 사전 공유한다.** `schema.sql`은 두 저장소에 같은 내용으로 있고 `db/`는 `@sanghui4542-ship-it`가 코드 오너다.
 5. **Framework에만 있는 방식에 기대지 않는다.** 아래는 Boot에서 바뀌므로, 새로 쓸 때 "Boot에서는 어떻게 되는지"를 PR에 한 줄 적는다.
    - MyBatis 매퍼의 SQL (Boot는 `JdbcClient`)
    - `web.xml`의 필터 순서 (Boot는 `FilterRegistrationBean`의 order)
