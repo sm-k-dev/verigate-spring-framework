@@ -29,6 +29,8 @@ import com.jayway.jsonpath.JsonPath;
 import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -357,6 +359,71 @@ class ApiSecurityIntegrationTest {
                         .content("{\"content\":\"clean\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.leaked").value(false));
+    }
+
+    @Test
+    @Transactional
+    void rotatedKeyReplacesOldKey(@Autowired ApiKeyService keys) throws Exception {
+
+        //1. A회사에서 API key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "rotation-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        long keyId = issuedKey.key().id();
+        String oldRawKey = issuedKey.rawKey();
+
+        //2. 로테이션 전 기존 키로 API 호출에 성공한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key",oldRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+
+        // 3. 기존 API Key를 로테이션한다.
+        String body = mvc.perform(post("/portal/api/keys/{id}/rotate", keyId)
+                        .with(orgAdmin())
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rawKey").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+
+        //4. 신규 키 원본이 기존 키와 다른지 확인한다.
+        String newRawKey = JsonPath.read(body, "$.rawKey");
+
+        assertNotEquals(oldRawKey, newRawKey);
+
+        // 5. 로테이션 이후 기존 키는 등록되지 않은 키로 처리되어야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", oldRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("INVALID_API_KEY"));
+
+        // 6. 신규 키로 API 호출에 성공한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", newRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+
+        // 7. API Key 목록에 기존 키와 신규 키 원본이 노출되지 않아야 한다.
+        String listBody = mvc.perform(get("/portal/api/keys")
+                        .with(orgAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + keyId + ")]").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(listBody.contains(oldRawKey));
+        assertFalse(listBody.contains(newRawKey));
     }
 
     @Test
