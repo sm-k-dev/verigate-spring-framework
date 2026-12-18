@@ -285,6 +285,111 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
+    void suspendedTenantKeyIsRejected(@Autowired ApiKeyService keys,
+                                      @Autowired DataSource dataSource) throws Exception {
+
+        //1. A회사에 테스트용 API Key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "suspended-tenant-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        String rawKey = issuedKey.rawKey();
+
+        //2. 고객사 정지 전에는  API 호출에 성공해야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+
+        //3. A회사의 상태를 ACTIVE에서 SUSPENDED로 변경한다.
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+
+        int updateRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "SUSPENDED",
+                "ten_9f8a2c4e",
+                "ACTIVE"
+        );
+
+        assertEquals(1, updateRows);
+
+        //4. 고객사 정지 이후 기존 API Key로 호출하면 차단되어야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("TENANT_SUSPENDED"));
+    }
+
+    @Test
+    @Transactional
+    void suspendingOneTenantDoesNotAffectOtherTenant(
+            @Autowired ApiKeyService keys,
+            @Autowired DataSource dataSource) throws Exception {
+
+        // 1. A회사에 테스트용 API Key를 발급한다.
+        var companyAKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "company-a-suspension-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        // 2. B회사에 테스트용 API Key를 발급한다.
+        var companyBKey = keys.issue(
+                "ten_00000001",
+                "test",
+                "company-b-suspension-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        String companyARawKey = companyAKey.rawKey();
+        String companyBRawKey = companyBKey.rawKey();
+
+        // 3. A회사의 상태만 SUSPENDED로 변경한다.
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+
+        int updatedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "SUSPENDED",
+                "ten_9f8a2c4e",
+                "ACTIVE"
+        );
+
+        assertEquals(1, updatedRows);
+
+        // 4. 정지된 A회사의 API Key는 인증이 차단되어야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", companyARawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("TENANT_SUSPENDED"));
+
+        // 5. 정상 상태인 B회사의 API Key는 영향을 받지 않아야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", companyBRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+    }
+
+
+    @Test
+    @Transactional
     void expiredKeyIsRejected(@Autowired ApiKeyService keys,
                               @Autowired DataSource dataSource) throws Exception {
 
