@@ -429,9 +429,6 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, suspendedRows);
 
-        // MyBatis 캐시를 초기화하여 변경된 고객사 상태를 다시 조회한다.
-        sqlSession.clearCache();
-
         // 4. 정지된 고객사의 API 호출은 차단되어야 한다.
         mvc.perform(post("/v1/secret/scan")
                         .header("X-API-Key", rawKey)
@@ -450,6 +447,7 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, reactivatedRows);
 
+        // JdbcTemplate의 변경이 MyBatis 1차 캐시에 반영되지 않으므로 정지 상태의 조회 결과를 비운다.
         sqlSession.clearCache();
 
         // 6. 재활성화 이후 기존 API Key로 다시 인증에 성공해야 한다.
@@ -558,8 +556,6 @@ class ApiSecurityIntegrationTest {
         );
 
         assertEquals(1, expiredRows);
-
-        sqlSession.clearCache();
 
         // 3. 만료된 API Key의 인증 차단을 확인한다.
         mvc.perform(post("/v1/secret/scan")
