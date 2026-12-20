@@ -447,7 +447,8 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, reactivatedRows);
 
-        // JdbcTemplate의 변경이 MyBatis 1차 캐시에 반영되지 않으므로 정지 상태의 조회 결과를 비운다.
+        // 일반 요청과 달리 @Transactional 테스트의 MockMvc 요청들은 같은 MyBatis 세션을 공유한다.
+        // JdbcTemplate으로 재활성화해도 1차 캐시에 정지 상태가 남으므로 테스트에서 직접 비운다.
         sqlSession.clearCache();
 
         // 6. 재활성화 이후 기존 API Key로 다시 인증에 성공해야 한다.
@@ -479,6 +480,16 @@ class ApiSecurityIntegrationTest {
         long keyId = issuedKey.key().id();
         String rawKey = issuedKey.rawKey();
 
+        // 고객사 정지 상태를 확인하기 위한 별도의 정상 API Key를 발급한다.
+        String activeRawKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "tenant-status-check-key",
+                "test",
+                60,
+                List.of("secret:scan")
+        ).rawKey();
+
         // 2. 발급한 API Key를 폐기한다.
         keys.revoke("ten_9f8a2c4e", "test", keyId);
 
@@ -503,7 +514,15 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, suspendedRows);
 
-        // 5. A회사의 상태를 ACTIVE로 재활성화한다.
+        // 5. 정상 API Key를 사용하여 고객사 정지 상태를 확인한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", activeRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("TENANT_SUSPENDED"));
+
+        // 6. A회사의 상태를 ACTIVE로 재활성화한다.
         int reactivatedRows = jdbcTemplate.update(
                 "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
                 "ACTIVE",
@@ -513,15 +532,23 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, reactivatedRows);
 
+        // 정상 키로 정지 상태를 조회한 테스트 세션의 캐시를 비운다.
         sqlSession.clearCache();
 
-        // 6. 재활성화 이후에도 폐기된 API Key는 차단되어야 한다.
+        // 7. 재활성화 이후에도 폐기된 API Key는 차단되어야 한다.
         mvc.perform(post("/v1/secret/scan")
                         .header("X-API-Key", rawKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"clean\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("KEY_REVOKED"));
+
+        // 8. 같은 고객사의 정상 API Key는 다시 인증에 성공해야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", activeRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -543,6 +570,16 @@ class ApiSecurityIntegrationTest {
 
         long keyId = issuedKey.key().id();
         String rawKey = issuedKey.rawKey();
+
+        // 고객사 정지 상태를 확인하기 위한 별도의 정상 API Key를 발급한다.
+        String activeRawKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "tenant-status-check-key",
+                "test",
+                60,
+                List.of("secret:scan")
+        ).rawKey();
 
         JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         SqlSessionTemplate sqlSession = new SqlSessionTemplate(sqlSessionFactory);
@@ -575,7 +612,15 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, suspendedRows);
 
-        // 5. A회사의 상태를 ACTIVE로 재활성화한다.
+        // 5. 정상 API Key를 사용하여 고객사 정지 상태를 확인한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", activeRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("TENANT_SUSPENDED"));
+
+        // 6. A회사의 상태를 ACTIVE로 재활성화한다.
         int reactivatedRows = jdbcTemplate.update(
                 "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
                 "ACTIVE",
@@ -585,15 +630,23 @@ class ApiSecurityIntegrationTest {
 
         assertEquals(1, reactivatedRows);
 
+        // 정상 키로 정지 상태를 조회한 테스트 세션의 캐시를 비운다.
         sqlSession.clearCache();
 
-        // 6. 재활성화 이후에도 만료된 API Key는 차단되어야 한다.
+        // 7. 재활성화 이후에도 만료된 API Key는 차단되어야 한다.
         mvc.perform(post("/v1/secret/scan")
                         .header("X-API-Key", rawKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"clean\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("KEY_EXPIRED"));
+
+        // 8. 같은 고객사의 정상 API Key는 다시 인증에 성공해야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", activeRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test
