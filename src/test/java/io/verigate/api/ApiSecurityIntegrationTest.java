@@ -20,6 +20,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
+import org.mybatis.spring.SqlSessionTemplate;
+import org.apache.ibatis.session.SqlSessionFactory;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -387,6 +389,216 @@ class ApiSecurityIntegrationTest {
                 .andExpect(jsonPath("$.leaked").value(false));
     }
 
+    @Test
+    @Transactional
+    void reactivatedTenantKeyWorksAgain(
+            @Autowired ApiKeyService keys,
+            @Autowired DataSource dataSource,
+            @Autowired SqlSessionFactory sqlSessionFactory) throws Exception {
+
+        // 1. A회사에 테스트용 API Key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "reactivated-tenant-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        String rawKey = issuedKey.rawKey();
+
+        // 2. 고객사 정지 전에는 API 호출에 성공해야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        SqlSessionTemplate sqlSession = new SqlSessionTemplate(sqlSessionFactory);
+
+        // 3. A회사의 상태를 SUSPENDED로 변경한다.
+        int suspendedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "SUSPENDED",
+                "ten_9f8a2c4e",
+                "ACTIVE"
+        );
+
+        assertEquals(1, suspendedRows);
+
+        // MyBatis 캐시를 초기화하여 변경된 고객사 상태를 다시 조회한다.
+        sqlSession.clearCache();
+
+        // 4. 정지된 고객사의 API 호출은 차단되어야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("TENANT_SUSPENDED"));
+
+        // 5. A회사의 상태를 ACTIVE로 재활성화한다.
+        int reactivatedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "ACTIVE",
+                "ten_9f8a2c4e",
+                "SUSPENDED"
+        );
+
+        assertEquals(1, reactivatedRows);
+
+        sqlSession.clearCache();
+
+        // 6. 재활성화 이후 기존 API Key로 다시 인증에 성공해야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(false));
+    }
+
+    @Test
+    @Transactional
+    void reactivatingTenantDoesNotRestoreRevokedKey(
+            @Autowired ApiKeyService keys,
+            @Autowired DataSource dataSource,
+            @Autowired SqlSessionFactory sqlSessionFactory) throws Exception {
+
+        // 1. A회사에 테스트용 API Key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "reactivated-revoked-key-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        long keyId = issuedKey.key().id();
+        String rawKey = issuedKey.rawKey();
+
+        // 2. 발급한 API Key를 폐기한다.
+        keys.revoke("ten_9f8a2c4e", "test", keyId);
+
+        // 3. 폐기된 API Key의 인증 차단을 확인한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("KEY_REVOKED"));
+
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        SqlSessionTemplate sqlSession = new SqlSessionTemplate(sqlSessionFactory);
+
+        // 4. A회사의 상태를 SUSPENDED로 변경한다.
+        int suspendedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "SUSPENDED",
+                "ten_9f8a2c4e",
+                "ACTIVE"
+        );
+
+        assertEquals(1, suspendedRows);
+
+        // 5. A회사의 상태를 ACTIVE로 재활성화한다.
+        int reactivatedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "ACTIVE",
+                "ten_9f8a2c4e",
+                "SUSPENDED"
+        );
+
+        assertEquals(1, reactivatedRows);
+
+        sqlSession.clearCache();
+
+        // 6. 재활성화 이후에도 폐기된 API Key는 차단되어야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("KEY_REVOKED"));
+    }
+
+    @Test
+    @Transactional
+    void reactivatingTenantDoesNotRestoreExpiredKey(
+            @Autowired ApiKeyService keys,
+            @Autowired DataSource dataSource,
+            @Autowired SqlSessionFactory sqlSessionFactory) throws Exception {
+
+        // 1. A회사에 테스트용 API Key를 발급한다.
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e",
+                "test",
+                "reactivated-expired-key-test",
+                "test",
+                60,
+                List.of("secret:scan")
+        );
+
+        long keyId = issuedKey.key().id();
+        String rawKey = issuedKey.rawKey();
+
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        SqlSessionTemplate sqlSession = new SqlSessionTemplate(sqlSessionFactory);
+
+        // 2. 발급한 API Key의 만료일을 어제로 변경한다.
+        int expiredRows = jdbcTemplate.update(
+                "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
+                LocalDate.now().minusDays(1),
+                "ten_9f8a2c4e",
+                keyId
+        );
+
+        assertEquals(1, expiredRows);
+
+        sqlSession.clearCache();
+
+        // 3. 만료된 API Key의 인증 차단을 확인한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("KEY_EXPIRED"));
+
+        // 4. A회사의 상태를 SUSPENDED로 변경한다.
+        int suspendedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "SUSPENDED",
+                "ten_9f8a2c4e",
+                "ACTIVE"
+        );
+
+        assertEquals(1, suspendedRows);
+
+        // 5. A회사의 상태를 ACTIVE로 재활성화한다.
+        int reactivatedRows = jdbcTemplate.update(
+                "UPDATE tenant SET status = ? WHERE id = ? AND status = ?",
+                "ACTIVE",
+                "ten_9f8a2c4e",
+                "SUSPENDED"
+        );
+
+        assertEquals(1, reactivatedRows);
+
+        sqlSession.clearCache();
+
+        // 6. 재활성화 이후에도 만료된 API Key는 차단되어야 한다.
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", rawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"clean\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("KEY_EXPIRED"));
+    }
 
     @Test
     @Transactional
