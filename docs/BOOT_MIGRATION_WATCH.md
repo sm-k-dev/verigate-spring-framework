@@ -21,8 +21,8 @@ Framework `main`에 병합될 때마다 아래 표에 한 줄씩 추가한다. �
 
 | 기능 | 만든 사람 | Framework PR | Boot 이관 상태 |
 |---|---|---|---|
-| 요청 제한 헤더 `X-RateLimit-*` | `@Jaegulas` | #9 | 미이관 |
-| API 키 목록·폐기·로테이션 테넌트 격리 테스트 | `@sanghui4542-ship-it` | #6, #7 | `@suhwan-yeh`가 Boot #8에서 폐기 격리 테스트를 올림 (확인 필요) |
+| 요청 제한 헤더 `X-RateLimit-*` | `@Jaegulas` (이탈, `@sm-k-dev`가 이관) | #9 | 미이관 |
+| API 키 목록·폐기·로테이션 테넌트 격리 테스트 | `@sanghui4542-ship-it` | #6, #7 | Boot #8에 폐기 격리 테스트가 있음 (작성자 `@suhwan-yeh` 이탈, `@sanghui4542-ship-it`가 이어받아 확인 필요) |
 | 로테이션 전후 인증 동작 테스트 | `@sanghui4542-ship-it` | #10 (리뷰 중) | 미이관 |
 | API 키 만료 테스트 | `@sanghui4542-ship-it` | #11 (리뷰 중) | 미이관 |
 

@@ -5,15 +5,17 @@
 > 실명·연락처는 적지 않는다. 사람은 GitHub 아이디로만 식별한다.
 >
 > Boot 저장소(`verigate-spring-boot4`)의 `docs/TEAM.md`와 내용이 같다. 역할·담당을 바꾸면 두 저장소를 함께 고친다.
+> **담당 변경 (B·D 이탈)**: 참여하지 않는 B(`suhwan-yeh`)와 D(`Jaegulas`)는 팀에서 뺀다. B의 업무는 C(`sanghui4542-ship-it`)가,
+> D의 업무는 A(`sm-k-dev`)가 이어받는다. 리뷰는 A와 C가 서로 맡고, 아래 표의 B·D 행은 당시 배분을 기록으로만 남긴다.
 
 ## 1. 역할과 GitHub 아이디
 
 | 역할 | GitHub 아이디 | 주요 영역 | 모듈·책임 |
 |---|---|---|---|
 | **A** | `sm-k-dev` | 플랫폼 아키텍처·백엔드 | 공통 API, SentinelOps, 인증·인가(공통 구조) |
-| **B** | `suhwan-yeh` | 네트워크·시스템 | Domain Security, API Reliability |
+| ~~B~~ | `suhwan-yeh` | (이탈) | 업무는 C가 이어받음 |
 | **C** | `sanghui4542-ship-it` | 보안·탐지 엔진 | Security, Secret Leak Detector, 고객 격리 |
-| **D** | `Jaegulas` | 외부 연동·서비스 운영 | Webhook Security Gateway, Developer Portal, 배포 조율 |
+| ~~D~~ | `Jaegulas` | (이탈) | 업무는 A가 이어받음 |
 
 역할은 관심과 역량에 맞춰 조정한다. 바꾸면 이 표와 `.github/CODEOWNERS`, 아래 리뷰 짝을 함께 고친다.
 
