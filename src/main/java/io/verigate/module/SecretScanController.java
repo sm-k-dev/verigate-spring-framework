@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ public class SecretScanController {
     public record Finding(String type, int line, String masked, String severity) {
     }
 
+    private static final Pattern PASSWORD_PATTERN = Pattern.compile(
+            "(?i)\\b(?:password|passwd|secret)\\s*[:=]\\s*['\"]?(?<value>[^'\"\\s]{6,})");
     private static final Map<String, Pattern> DETECTORS = new LinkedHashMap<>();
 
     static {
@@ -33,7 +36,7 @@ public class SecretScanController {
         DETECTORS.put("SLACK_TOKEN", Pattern.compile("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b"));
         DETECTORS.put("PRIVATE_KEY", Pattern.compile("-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"));
         DETECTORS.put("VERIGATE_API_KEY", Pattern.compile("\\bvg_(live|test)_[A-Za-z0-9_]{16,}\\b"));
-        DETECTORS.put("GENERIC_PASSWORD", Pattern.compile("(?i)\\b(password|passwd|secret)\\s*[:=]\\s*['\"]?([^'\"\\s]{6,})"));
+        DETECTORS.put("GENERIC_PASSWORD", PASSWORD_PATTERN);
     }
 
     @PostMapping("/v1/secret/scan")
@@ -42,12 +45,18 @@ public class SecretScanController {
         List<Finding> findings = new ArrayList<>();
         String[] lines = req.content().split("\\R", -1);
         for (int i = 0; i < lines.length; i++) {
+            // 탐지 규칙의 실행 순서와 관계없이 비밀번호 영역을 먼저 확인한다.
+            BitSet passwordRanges = findPasswordRanges(lines[i]);
             for (Map.Entry<String, Pattern> d : DETECTORS.entrySet()) {
                 Matcher m = d.getValue().matcher(lines[i]);
                 while (m.find()) {
-                    String hit = m.group();
-                    findings.add(new Finding(d.getKey(), i + 1, mask(hit),
-                            d.getKey().equals("GENERIC_PASSWORD") ? "MEDIUM" : "CRITICAL"));
+                    String type = d.getKey();
+                    String masked = mask(m, passwordRanges);
+                    String severity = "GENERIC_PASSWORD".equals(type)
+                            ? "MEDIUM" : "CRITICAL";
+
+                    // 중복 탐지되어도 각 유형의 위험도와 줄 번호는 유지한다.
+                    findings.add(new Finding(type, i + 1, masked, severity));
                 }
             }
         }
@@ -58,10 +67,28 @@ public class SecretScanController {
         return body;
     }
 
-    private static String mask(String s) {
-        if (s.length() <= 8) {
+    private static BitSet findPasswordRanges(String line) {
+        BitSet ranges = new BitSet();
+        Matcher password = PASSWORD_PATTERN.matcher(line);
+        while (password.find()) {
+            ranges.set(password.start("value"), password.end("value"));
+        }
+        return ranges;
+    }
+
+    private static String mask(Matcher match, BitSet passwordRanges) {
+        // 비밀번호 값과 한 글자라도 겹치면 다른 유형의 탐지 결과도 전부 가린다.
+        int firstPasswordChar = passwordRanges.nextSetBit(match.start());
+        if (firstPasswordChar >= 0 && firstPasswordChar < match.end()) {
             return "****";
         }
-        return s.substring(0, 4) + "*".repeat(Math.min(16, s.length() - 6)) + s.substring(s.length() - 2);
+
+        String value = match.group();
+        if (value.length() <= 8) {
+            return "****";
+        }
+        return value.substring(0, 4)
+                + "*".repeat(Math.min(16, value.length() - 6))
+                + value.substring(value.length() - 2);
     }
 }
