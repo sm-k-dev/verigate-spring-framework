@@ -30,6 +30,8 @@ import com.jayway.jsonpath.JsonPath;
 
 import javax.sql.DataSource;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -231,6 +233,133 @@ class ApiSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.leaked").value(true))
                 .andExpect(jsonPath("$.findings[0].type").value("AWS_ACCESS_KEY"));
+    }
+
+    @Test
+    void secretScanFullyMasksGenericPassword() throws Exception {
+        // 1. 테스트용 일반 비밀번호를 포함한 문자열을 준비한다.
+        String password = "Example1234";
+
+        // 2. 민감정보 탐지 API를 호출하고 일반 비밀번호의 전체 마스킹을 확인한다.
+        String body = mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"password=" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(true))
+                .andExpect(jsonPath("$.stored").value(false))
+                .andExpect(jsonPath("$.findings", hasSize(1)))
+                .andExpect(jsonPath("$.findings[0].type").value("GENERIC_PASSWORD"))
+                .andExpect(jsonPath("$.findings[0].line").value(1))
+                .andExpect(jsonPath("$.findings[0].masked").value("****"))
+                .andExpect(jsonPath("$.findings[0].severity").value("MEDIUM"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        // 3. 전체 응답에 비밀번호 원문이 포함되지 않았는지 확인한다.
+        assertFalse(body.contains(password));
+    }
+
+    @Test
+    void secretScanFullyMasksPasswordAliases() throws Exception {
+        // 1. passwd와 대문자 SECRET 키워드가 포함된 문자열을 준비한다.
+        String content = "passwd=Sample1234 SECRET:Example5678";
+
+        // 2. 서로 다른 비밀번호 키워드가 모두 탐지되고 전체 마스킹되는지 확인한다.
+        String body = mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"" + content + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(true))
+                .andExpect(jsonPath("$.findings", hasSize(2)))
+                .andExpect(jsonPath("$.findings[*].type",
+                        containsInAnyOrder("GENERIC_PASSWORD", "GENERIC_PASSWORD")))
+                .andExpect(jsonPath("$.findings[*].masked",
+                        containsInAnyOrder("****", "****")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        // 3. 두 비밀번호의 원문이 모두 응답에 포함되지 않았는지 확인한다.
+        assertFalse(body.contains("Sample1234"));
+        assertFalse(body.contains("Example5678"));
+    }
+
+    @Test
+    void secretScanKeepsAwsKeyPartiallyMasked() throws Exception {
+        // 비밀번호와 겹치지 않는 AWS 예시 키는 기존 부분 마스킹 정책을 유지한다.
+        String awsKey = "AKIAIOSFODNN7EXAMPLE";
+        String body = mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"aws_key=" + awsKey + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(true))
+                .andExpect(jsonPath("$.findings", hasSize(1)))
+                .andExpect(jsonPath("$.findings[0].type").value("AWS_ACCESS_KEY"))
+                .andExpect(jsonPath("$.findings[0].masked").value("AKIA" + "*".repeat(14) + "LE"))
+                .andExpect(jsonPath("$.findings[0].severity").value("CRITICAL"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(body.contains(awsKey));
+    }
+
+    @Test
+    void secretScanFullyMasksPasswordsAcrossMultipleLines() throws Exception {
+        // 일반 텍스트가 있는 두 번째 줄은 건너뛰고 첫 번째와 세 번째 줄만 탐지한다.
+        String body = mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"password=First1234\\nnormal text\\nsecret=Second5678\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(true))
+                .andExpect(jsonPath("$.findings", hasSize(2)))
+                .andExpect(jsonPath("$.findings[0].line").value(1))
+                .andExpect(jsonPath("$.findings[0].masked").value("****"))
+                .andExpect(jsonPath("$.findings[1].line").value(3))
+                .andExpect(jsonPath("$.findings[1].masked").value("****"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(body.contains("First1234"));
+        assertFalse(body.contains("Second5678"));
+    }
+
+    @Test
+    void secretScanFullyMasksOverlappingPasswordAndAwsKey() throws Exception {
+        // 동일한 값이 비밀번호와 AWS 키로 동시에 탐지되는 경우를 재현한다.
+        String awsKey = "AKIAIOSFODNN7EXAMPLE";
+        String body = mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"password=" + awsKey + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaked").value(true))
+                .andExpect(jsonPath("$.findings", hasSize(2)))
+                .andExpect(jsonPath("$.findings[*].type",
+                        containsInAnyOrder("GENERIC_PASSWORD", "AWS_ACCESS_KEY")))
+                // 두 탐지 유형을 유지하되 어느 결과에서도 비밀번호 일부가 보이지 않아야 한다.
+                .andExpect(jsonPath("$.findings[*].masked", containsInAnyOrder("****", "****")))
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(body.contains(awsKey));
+    }
+
+    @Test
+    void secretScanKeepsSeparateAwsKeyPartiallyMaskedOnPasswordLine() throws Exception {
+        // 같은 줄에 있어도 비밀번호 범위 밖의 키에는 기존 부분 마스킹을 적용한다.
+        String content = "aws_key=AKIAIOSFODNN7EXAMPLE password=Example1234";
+        mvc.perform(post("/v1/secret/scan")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"" + content + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.findings", hasSize(2)))
+                .andExpect(jsonPath("$.findings[?(@.type == 'AWS_ACCESS_KEY')].masked",
+                        containsInAnyOrder("AKIA" + "*".repeat(14) + "LE")))
+                .andExpect(jsonPath("$.findings[?(@.type == 'GENERIC_PASSWORD')].masked",
+                        containsInAnyOrder("****")));
     }
 
     @Test

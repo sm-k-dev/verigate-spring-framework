@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,12 +43,18 @@ public class SecretScanController {
         List<Finding> findings = new ArrayList<>();
         String[] lines = req.content().split("\\R", -1);
         for (int i = 0; i < lines.length; i++) {
+            // 탐지 규칙의 실행 순서와 관계없이 비밀번호 영역을 먼저 확인한다.
+            BitSet passwordRanges = findPasswordRanges(lines[i]);
             for (Map.Entry<String, Pattern> d : DETECTORS.entrySet()) {
                 Matcher m = d.getValue().matcher(lines[i]);
                 while (m.find()) {
-                    String hit = m.group();
-                    findings.add(new Finding(d.getKey(), i + 1, mask(hit),
-                            d.getKey().equals("GENERIC_PASSWORD") ? "MEDIUM" : "CRITICAL"));
+                    String type = d.getKey();
+                    String masked = mask(m, passwordRanges);
+                    String severity = "GENERIC_PASSWORD".equals(type)
+                            ? "MEDIUM" : "CRITICAL";
+
+                    // 중복 탐지되어도 각 유형의 위험도와 줄 번호는 유지한다.
+                    findings.add(new Finding(type, i + 1, masked, severity));
                 }
             }
         }
@@ -58,10 +65,29 @@ public class SecretScanController {
         return body;
     }
 
-    private static String mask(String s) {
-        if (s.length() <= 8) {
+    private static BitSet findPasswordRanges(String line) {
+        BitSet ranges = new BitSet();
+        Matcher password = DETECTORS.get("GENERIC_PASSWORD").matcher(line);
+        while (password.find()) {
+            // 두 번째 캡처 그룹은 키워드와 구분자를 제외한 비밀번호 값이다.
+            ranges.set(password.start(2), password.end(2));
+        }
+        return ranges;
+    }
+
+    private static String mask(Matcher match, BitSet passwordRanges) {
+        // 비밀번호 값과 한 글자라도 겹치면 다른 유형의 탐지 결과도 전부 가린다.
+        int firstPasswordChar = passwordRanges.nextSetBit(match.start());
+        if (firstPasswordChar >= 0 && firstPasswordChar < match.end()) {
             return "****";
         }
-        return s.substring(0, 4) + "*".repeat(Math.min(16, s.length() - 6)) + s.substring(s.length() - 2);
+
+        String value = match.group();
+        if (value.length() <= 8) {
+            return "****";
+        }
+        return value.substring(0, 4)
+                + "*".repeat(Math.min(16, value.length() - 6))
+                + value.substring(value.length() - 2);
     }
 }
