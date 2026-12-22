@@ -463,6 +463,33 @@ function executeSandboxRequest() {
     return;
   }
 
+  // 만료된 API Key는 기존 서버 인증 정책과 동일하게 401로 처리한다.
+  if (getApiKeyStatus(keyObj) === 'EXPIRED') {
+    badge.textContent = '401 KEY_EXPIRED';
+    badge.className = 'text-rose-400 font-bold';
+
+    resBody.textContent = JSON.stringify({
+      error: 'KEY_EXPIRED',
+      message: '만료된 API Key입니다.',
+      keyPrefix: keyObj.prefix,
+      tenantId: sessionState.tenantId
+    }, null, 2);
+
+    // 샌드박스의 감사 로그 목록에 만료 키 차단 결과를 기록한다.
+    auditLogs.unshift({
+      time: nowTime,
+      endpoint: `POST /v1/${ep}`,
+      key: keyObj.prefix,
+      verdict: '401 KEY_EXPIRED',
+      type: 'BLOCKED',
+      latency: '-'
+    });
+
+    filterAuditLogs();
+    showToast('만료된 API Key 요청이 401로 차단되었습니다.', 'error');
+    return;
+  }
+
   const requiredScope = scopeByEndpoint[ep];
   if (!keyObj.scopes.includes(requiredScope)) {
     badge.textContent = '403 INSUFFICIENT_SCOPE (4ms)';
