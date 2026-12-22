@@ -26,6 +26,8 @@ public class SecretScanController {
     public record Finding(String type, int line, String masked, String severity) {
     }
 
+    private static final Pattern PASSWORD_PATTERN = Pattern.compile(
+            "(?i)\\b(?:password|passwd|secret)\\s*[:=]\\s*['\"]?(?<value>[^'\"\\s]{6,})");
     private static final Map<String, Pattern> DETECTORS = new LinkedHashMap<>();
 
     static {
@@ -34,7 +36,7 @@ public class SecretScanController {
         DETECTORS.put("SLACK_TOKEN", Pattern.compile("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b"));
         DETECTORS.put("PRIVATE_KEY", Pattern.compile("-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"));
         DETECTORS.put("VERIGATE_API_KEY", Pattern.compile("\\bvg_(live|test)_[A-Za-z0-9_]{16,}\\b"));
-        DETECTORS.put("GENERIC_PASSWORD", Pattern.compile("(?i)\\b(password|passwd|secret)\\s*[:=]\\s*['\"]?([^'\"\\s]{6,})"));
+        DETECTORS.put("GENERIC_PASSWORD", PASSWORD_PATTERN);
     }
 
     @PostMapping("/v1/secret/scan")
@@ -67,10 +69,9 @@ public class SecretScanController {
 
     private static BitSet findPasswordRanges(String line) {
         BitSet ranges = new BitSet();
-        Matcher password = DETECTORS.get("GENERIC_PASSWORD").matcher(line);
+        Matcher password = PASSWORD_PATTERN.matcher(line);
         while (password.find()) {
-            // 두 번째 캡처 그룹은 키워드와 구분자를 제외한 비밀번호 값이다.
-            ranges.set(password.start(2), password.end(2));
+            ranges.set(password.start("value"), password.end("value"));
         }
         return ranges;
     }

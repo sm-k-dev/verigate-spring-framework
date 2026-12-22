@@ -31,7 +31,9 @@ import com.jayway.jsonpath.JsonPath;
 import javax.sql.DataSource;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -39,6 +41,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
@@ -330,7 +333,7 @@ class ApiSecurityIntegrationTest {
     void secretScanFullyMasksOverlappingPasswordAndAwsKey() throws Exception {
         // 동일한 값이 비밀번호와 AWS 키로 동시에 탐지되는 경우를 재현한다.
         String awsKey = "AKIAIOSFODNN7EXAMPLE";
-        String body = mvc.perform(post("/v1/secret/scan")
+        mvc.perform(post("/v1/secret/scan")
                         .header("X-API-Key", DEMO_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"password=" + awsKey + "\"}"))
@@ -341,9 +344,7 @@ class ApiSecurityIntegrationTest {
                         containsInAnyOrder("GENERIC_PASSWORD", "AWS_ACCESS_KEY")))
                 // 두 탐지 유형을 유지하되 어느 결과에서도 비밀번호 일부가 보이지 않아야 한다.
                 .andExpect(jsonPath("$.findings[*].masked", containsInAnyOrder("****", "****")))
-                .andReturn().getResponse().getContentAsString();
-
-        assertFalse(body.contains(awsKey));
+                .andExpect(content().string(not(containsString(awsKey))));
     }
 
     @Test
