@@ -22,6 +22,7 @@
 <body class="min-h-screen flex flex-col selection:bg-signal selection:text-white"
       data-ctx="${ctx}"
       data-page="${pageId}"
+      data-server-today="${fn:escapeXml(serverToday)}"
       data-signed-in="${not empty currentUser}"
       data-user-name="${fn:escapeXml(currentUser.displayName)}"
       data-email="${fn:escapeXml(currentUser.email)}"
