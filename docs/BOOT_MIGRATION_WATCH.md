@@ -26,6 +26,7 @@ Framework `main`에 병합될 때마다 아래 표에 한 줄씩 추가한다. �
 | 로테이션 전후 인증 동작 테스트 | `@sanghui4542-ship-it` | #10 (리뷰 중) | 미이관 |
 | API 키 만료 테스트 | `@sanghui4542-ship-it` | #11 (리뷰 중) | 미이관 |
 | 고객사 재활성화 후 API 키 인증 테스트 | `@sanghui4542-ship-it` | [재활성화 PR](https://github.com/sm-k-dev/verigate-spring-framework/pulls?q=is%3Apr+head%3Atest%2Fauth-tenant-reactivation) | 미이관. Boot의 `JdbcClient`로 이관하면 MyBatis 세션 캐시 초기화(`SqlSessionTemplate.clearCache()`)는 불필요 |
+| 포털 API 키 만료 표시 | `@sanghui4542-ship-it` | #19 | 미이관. Boot에서는 JSP·JSPF의 화면과 서버 날짜 전달을 `templates/`에, `keys.js`와 `portal.js`를 `static/`에 옮긴다. 만료일 당일은 유효하며 만료 키는 활성 집계에서 제외하고 로테이션은 허용한다. |
 
 ## 4. Framework 작업 중 지킬 점
 1. **오류는 `ErrorCode`에만 추가한다.** 이름은 두 저장소가 같고, 응답 모양만 다르다(`$.error` ↔ `$.code`). 문자열로 코드를 직접 만들지 않는다.

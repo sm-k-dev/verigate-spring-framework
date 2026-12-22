@@ -2,6 +2,9 @@ package io.verigate.web;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+
+import java.time.LocalDate;
 
 /**
  * One URL per former prototype tab. The pages are still mostly client-side demos (data in /resources/js/pages);
@@ -9,6 +12,12 @@ import org.springframework.web.bind.annotation.GetMapping;
  */
 @Controller
 public class PageController {
+
+    //API 키 만료 상태를 서버의 인증 기준과 동일한 날짜로 판단하도록 전달한다.
+    @ModelAttribute("serverToday")
+    public String serverToday() {
+        return LocalDate.now().toString();
+    }
 
     @GetMapping("/")
     public String brand() {

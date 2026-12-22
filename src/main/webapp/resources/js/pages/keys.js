@@ -15,10 +15,46 @@ function loadApiKeys() {
     .catch(err => showToast(`API Key 목록을 불러오지 못했습니다: ${err.message}`, 'error'));
 }
 
+/**
+ * API Key의 화면 표시 상태를 결정한다.
+ * 폐기된 키를 우선 처리하고 만료일이 서버 기준 오늘보다 이전이면 만료로 판단한다.
+ * 만료일 당일은 기존 서버 인증 정책에 따라 ACTIVE 상태를 유지한다.
+ */
+function getApiKeyStatus(item) {
+  // 1. 폐기된 API Key는 만료일과 관계없이 REVOKED로 표시한다.
+  if (item.status === 'REVOKED') {
+    return 'REVOKED';
+  }
+
+  // 2. 서버에서 전달받은 오늘 날짜를 가져온다.
+  const today = document.body.dataset.serverToday;
+
+  // 3. 만료일이 존재하고 오늘보다 이전이면 EXPIRED로 표시한다.
+  if (item.expires && today && item.expires < today) {
+    return 'EXPIRED';
+  }
+
+  // 4. 만료되지 않은 API Key는 기존 상태를 유지한다.
+  return item.status;
+}
+
+// API Key의 상태에 따라 색상과 상태 문구를 다르게 표시한다.
 function statusCell(item) {
-  return item.status === 'REVOKED'
-    ? '<span class="text-crimsonErr font-bold">■ REVOKED</span>'
-    : '<span class="text-emeraldOp font-bold">● ACTIVE</span>';
+  const status = getApiKeyStatus(item);
+
+  if (status === 'REVOKED') {
+    return '<span class="text-crimsonErr font-bold">■ REVOKED</span>';
+  }
+
+  if (status === 'EXPIRED') {
+    return '<span class="text-amberWarn font-bold">▲ EXPIRED</span>';
+  }
+
+  if (status === 'ACTIVE') {
+    return '<span class="text-emeraldOp font-bold">● ACTIVE</span>';
+  }
+
+  return '<span class="text-inkMuted font-bold">UNKNOWN</span>';
 }
 
 function scopeChips(item, extra = '') {
@@ -34,18 +70,23 @@ function renderApiKeys() {
 
   let activeCount = 0;
   apiKeys.forEach(item => {
-    if (item.status === 'ACTIVE') activeCount++;
-    const isRevoked = item.status === 'REVOKED';
+    //만료일을 반영한 API Key의 표시 상태를 확인한다.
+    const status = getApiKeyStatus(item);
+
+    //폐기되거나 만료된 API Key는 활성 키 집계에서 제외한다.
+    if (status === 'ACTIVE') activeCount++;
+
+    const isRevoked = status === 'REVOKED';
 
     if (sandboxSelect) {
       const opt = document.createElement('option');
       opt.value = item.id;
-      opt.textContent = `${item.prefix} (${item.name}) [${item.status}]`;
+      opt.textContent = `${item.prefix} (${item.name}) [${status}]`;
       sandboxSelect.appendChild(opt);
     }
 
     const tr = document.createElement('tr');
-    tr.className = isRevoked ? 'bg-paper/60 opacity-65' : 'hover:bg-surfaceAlt';
+    tr.className = isRevoked || status === 'EXPIRED' ? 'bg-paper/60 opacity-65' : 'hover:bg-surfaceAlt';
     tr.innerHTML = `
       <td class="py-3 px-3 font-bold text-ink">${escapeHtml(item.name)}</td>
       <td class="py-3 px-3 text-inkMuted">${escapeHtml(item.prefix)}</td>
@@ -69,9 +110,11 @@ function renderMemberKeys() {
   const tbody = document.getElementById('member-keys-tbody');
   if (!tbody) return;
   tbody.innerHTML = apiKeys.map(item => {
-    const isRevoked = item.status === 'REVOKED';
+    const status = getApiKeyStatus(item);
+    // 만료 키도 흐리게 표시하지만 로테이션과 폐기는 계속 허용한다.
+    const isRevoked = status === 'REVOKED';
     return `
-      <tr class="${isRevoked ? 'bg-paper/60 opacity-65' : ''}">
+      <tr class="${isRevoked || status === 'EXPIRED' ? 'bg-paper/60 opacity-65' : ''}">
         <td class="py-3 px-3 font-bold text-ink">${escapeHtml(item.name)}</td>
         <td class="py-3 px-3 text-inkMuted">${escapeHtml(item.prefix)}</td>
         <td class="py-3 px-3">${scopeChips(item, 'mr-1')}</td>
