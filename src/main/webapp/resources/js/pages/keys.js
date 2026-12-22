@@ -86,7 +86,7 @@ function renderApiKeys() {
     }
 
     const tr = document.createElement('tr');
-    tr.className = isRevoked ? 'bg-paper/60 opacity-65' : 'hover:bg-surfaceAlt';
+    tr.className = isRevoked || status === 'EXPIRED' ? 'bg-paper/60 opacity-65' : 'hover:bg-surfaceAlt';
     tr.innerHTML = `
       <td class="py-3 px-3 font-bold text-ink">${escapeHtml(item.name)}</td>
       <td class="py-3 px-3 text-inkMuted">${escapeHtml(item.prefix)}</td>
@@ -110,9 +110,11 @@ function renderMemberKeys() {
   const tbody = document.getElementById('member-keys-tbody');
   if (!tbody) return;
   tbody.innerHTML = apiKeys.map(item => {
-    const isRevoked = item.status === 'REVOKED';
+    const status = getApiKeyStatus(item);
+    // 만료 키도 흐리게 표시하지만 로테이션과 폐기는 계속 허용한다.
+    const isRevoked = status === 'REVOKED';
     return `
-      <tr class="${isRevoked ? 'bg-paper/60 opacity-65' : ''}">
+      <tr class="${isRevoked || status === 'EXPIRED' ? 'bg-paper/60 opacity-65' : ''}">
         <td class="py-3 px-3 font-bold text-ink">${escapeHtml(item.name)}</td>
         <td class="py-3 px-3 text-inkMuted">${escapeHtml(item.prefix)}</td>
         <td class="py-3 px-3">${scopeChips(item, 'mr-1')}</td>
