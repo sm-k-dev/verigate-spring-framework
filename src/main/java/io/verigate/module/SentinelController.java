@@ -40,6 +40,6 @@ public class SentinelController {
             return ResponseEntity.status(HttpStatus.CREATED).body(new EventResult(true, incidentNo.get(), "사건이 기록되었습니다."));
         }
 
-        return ResponseEntity.ok(new EventResult(false, null, "해당 잎벤트는 적합한 규칙이 없어 기록되지 않았습니다."));
+        return ResponseEntity.ok(new EventResult(false, null, "해당 이벤트는 적합한 규칙이 없어 기록되지 않았습니다."));
     }
 }

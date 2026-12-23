@@ -33,7 +33,7 @@ public class SentinelService {
     }
 
     /**
-     * 이 조직의 최근 시간 (최신순), limit은 1~100으로 제한한다.
+     * 이 조직의 최근 사건 (최신순), limit은 1~100으로 제한한다.
      */
     public List<Incident> recent(String tenantId, int limit) {
         return incidentMapper.findRecentByTenant(tenantId, Math.max(1, Math.min(limit,100)));
