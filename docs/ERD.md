@@ -62,10 +62,10 @@ flowchart LR
 
 | 영역 | 테이블 | 상태 | 지금 이 데이터가 있는 곳 |
 |---|---|---|---|
-| 현재 | `tenant` 조직, `account` 사용자, `api_key` API 키, `audit_log` 감사 기록 | **구현됨** | DB |
+| 현재 | `tenant` 조직, `account` 사용자, `api_key` API 키, `audit_log` 감사 기록, `detection_rule` 탐지 규칙, `incident` 보안 사건 | **구현됨** | DB |
 | 계정·팀 | `plan` 요금제, `team_invitation` 팀 초대, `account_mfa` 2단계 인증 | 예정 | `member.js`의 `teamMembers`, `billingPlans` |
 | 결제·사용량 | `subscription` 구독, `invoice` 청구서, `api_call_log` API 호출 기록, `usage_daily` 일별 사용량 | 예정 | `member.js`의 `billingInvoices`, `portal.js`의 `auditLogs`, `telemetrySnapshots` |
-| 보안 모듈·운영 | `ip_allowlist` 허용 IP, `domain_report` 도메인 검사 결과, `detection_rule` 탐지 규칙, `incident` 보안 사건 | 예정 | `portal.js`의 `allowedCidrs`, `domainReportsData`, `sentinelIncidents` / `admin.js`의 `platformRules` |
+| 보안 모듈·운영 | `ip_allowlist` 허용 IP, `domain_report` 도메인 검사 결과 | 예정 | `portal.js`의 `allowedCidrs`, `domainReportsData` |
 | 공개 상태 페이지 | `status_component` 구성 요소, `status_daily` 일별 가동률, `status_subscriber` 알림 구독자 | 예정 | `status.js` |
 
 ---
@@ -418,6 +418,8 @@ erDiagram
 | `updated_at` | TIMESTAMP | | |
 
 **incident — 보안 사건**. 규칙에 걸린 의심 활동입니다 (포털의 SentinelOps 화면).
+
+> 구현 현황: `detection_rule`과 `incident`는 SentinelOps 1차(`POST /v1/sentinel/events`)에서 구현했다. 아래 표는 설계안이며, 실제 컬럼은 `src/main/resources/db/schema.sql`이 기준이다. 규칙 켜기·끄기(`enabled`), 사건 목록·상태 변경 API, 포털 연결은 다음 작업이다.
 
 | 컬럼 | 타입 | 키 | 설명 |
 |---|---|---|---|
