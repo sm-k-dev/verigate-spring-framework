@@ -4,6 +4,7 @@ import io.verigate.common.security.VerigateUser;
 import io.verigate.config.RootConfig;
 import io.verigate.config.WebMvcConfig;
 import io.verigate.apikey.ApiKeyService;
+import io.verigate.sentinel.SentinelService;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,9 +35,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,6 +57,7 @@ class ApiSecurityIntegrationTest {
 
     private static final String DEMO_KEY = "vg_test_localdemo_0000000000000000";
     private static final String CI_KEY = DEMO_KEY + "_ci"; // secret:scan + domain:inspect only
+    private static final String RULE_EVENT = "SSRF_ATTEMPT";
 
     @Autowired
     WebApplicationContext wac;
@@ -928,5 +928,67 @@ class ApiSecurityIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"env\":\"live\",\"ratePerMinute\":60,\"scopes\":[\"secret:scan\"]}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @Transactional
+    void sentinelEventCreatesIncidentOnlyWhenRuleMatches() throws Exception {
+        // 1. 규칙이 있는 이벤트는 사건이 만들어지고 201이 나온다.
+        mvc.perform(post("/v1/sentinel/events")
+                    .header("X-API-Key", DEMO_KEY)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.incidentCreated").value(true))
+                .andExpect(jsonPath("$.incidentNo").isNotEmpty());
+
+        // 2. 규칙이 없는 이벤트는 오류가 아니라 200이고, 사건은 만드러지지 않는다.
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"LOGIN_OK\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidentCreated").value(false))
+                .andExpect(jsonPath("$.incidentNo").isEmpty());
+    }
+
+    @Test
+    void sentinelEventRejectBadRequestsAndMissingPermission() throws Exception {
+        // 키가 없으면 401
+        mvc.perform(post("/v1/sentinel/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // sentinel:write 권한이 없는 키는 403
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", CI_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("INSUFFICIENT_SCOPE"));
+
+        // eventType이 비어 있으면 400
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @Transactional
+    void sentinelIncidentsAreIsolatedByTenant(@Autowired SentinelService sentinelService) throws Exception {
+        // 1. A회사 키로 사건을 하나 만든다.
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated());
+
+        // 2. A회사는 자기 사건이 보이고, B회사는 아무것도 보이지 않아야 한다.
+        assertFalse(sentinelService.recent("ten_9f8a2c4e", 10).isEmpty());
+        assertTrue(sentinelService.recent("ten_00000001", 10).isEmpty());
     }
 }
