@@ -28,6 +28,7 @@ Framework `main`에 병합될 때마다 아래 표에 한 줄씩 추가한다. �
 | 고객사 재활성화 후 API 키 인증 테스트 | `@sanghui4542-ship-it` | #15 | 미이관. Boot의 `JdbcClient`로 이관하면 MyBatis 세션 캐시 초기화(`SqlSessionTemplate.clearCache()`)는 불필요 |
 | 포털 API 키 만료 표시 | `@sanghui4542-ship-it` | #19 | 미이관. Boot에서는 JSP·JSPF의 화면과 서버 날짜 전달을 `templates/`에, `keys.js`와 `portal.js`를 `static/`에 옮긴다. 만료일 당일은 유효하며 만료 키는 활성 집계에서 제외하고 로테이션은 허용한다. |
 | 비밀번호 전체 마스킹 | `@sanghui4542-ship-it` | #20 | 미이관. `SecretScanController`의 마스킹 로직과 통합 테스트를 Boot로 옮긴다. `PASSWORD_PATTERN`의 `value` 그룹으로 찾은 비밀번호 범위를 `BitSet`에 기록하고, 이 범위와 겹치는 탐지 결과는 모두 가린다. 같은 문자열이 비밀번호와 AWS 키로 동시에 탐지되면 결과 두 건을 각각 유지하고 두 값 모두 `****`로 표시한다. 겹치지 않는 키는 기존 부분 마스킹을 유지한다. |
+| SentinelOps 사건 접수 (`detection_rule`·`incident`, `POST /v1/sentinel/events`) | `@sm-k-dev` | #22 | 미이관. MyBatis 매퍼는 Boot의 `JdbcClient`로 바꾼다. 오류 응답은 `$.error`가 아니라 `$.code`다. 규칙 없는 이벤트는 오류가 아니라 200으로 두는 설계를 유지한다. 멀티 파라미터 매퍼가 `-parameters`에 기대던 부분을 확인한다. |
 
 ## 4. Framework 작업 중 지킬 점
 1. **오류는 `ErrorCode`에만 추가한다.** 이름은 두 저장소가 같고, 응답 모양만 다르다(`$.error` ↔ `$.code`). 문자열로 코드를 직접 만들지 않는다.

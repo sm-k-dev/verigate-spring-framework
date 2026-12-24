@@ -1,4 +1,4 @@
-# VERIGATE API 계약 — 오류 응답
+# VERIGATE API 계약 — 오류 응답과 SentinelOps 이벤트 수신
 
 모든 오류는 아래 **같은 JSON 형식**으로 내려간다. (구현: `common/web/ApiError`, `ErrorCode`, `ApiExceptionHandler`)
 
@@ -71,6 +71,27 @@
 
 401/403(키 없음·잘못된 키·폐기·만료·정지 테넌트)은 한도를 세기 전에 거절되므로 이 헤더가 없다.
 서버가 여러 대가 되면 카운터를 Redis로 옮겨야 한다 (지금은 서버 메모리).
+
+## SentinelOps 이벤트 수신 (`POST /v1/sentinel/events`)
+
+필요 스코프: `sentinel:write`. 고객사는 요청 본문이 아니라 **API 키가 속한 조직**으로 정해진다. 본문으로 조직 값을 받지 않는다.
+
+요청:
+
+```json
+{ "eventType": "SSRF_ATTEMPT" }
+```
+
+| 상황 | HTTP | 본문 |
+|---|---|---|
+| 규칙이 있는 이벤트 → 사건 생성 | 201 | `{ "incidentCreated": true, "incidentNo": "INC-XXXXXXXX", "message": "..." }` |
+| 규칙이 없는 이벤트 (오류가 아님) | 200 | `{ "incidentCreated": false, "incidentNo": null, "message": "..." }` |
+| `eventType`이 비었거나 50자 초과 | 400 | `VALIDATION_FAILED` |
+| 키 없음 / 잘못된 키 | 401 | `MISSING_API_KEY` / `INVALID_API_KEY` |
+| `sentinel:write` 스코프 없음 | 403 | `INSUFFICIENT_SCOPE` |
+
+현재 규칙(`eventType`): `SSRF_ATTEMPT`(HIGH), `SECRET_LEAK`(CRITICAL), `KEY_BRUTE_FORCE`(MEDIUM). 사건의 위험도는 요청자가 정하지 않고 규칙에서 가져온다.
+규칙이 없는 이벤트를 404로 돌려주지 않는 이유: 정상 이벤트 대부분은 사건이 아니라서, 오류로 두면 호출하는 쪽이 재시도하거나 오류로 집계하게 된다.
 
 ## 알려 두는 범위
 - 404/405/415/406은 **API 경로(`/v1/**`, `/portal/api/**`)에서만** 이 형식이다. 화면(JSP) 경로의 오류는 기존 오류 페이지 방식 그대로다.
