@@ -19,7 +19,8 @@ const context = {
 vm.runInNewContext(keysSource, context, { filename: keysPath });
 const { getApiKeyStatus } = context;
 
-// 만료일 당일까지는 활성 상태를 유지한다.
+// 활성 키의 만료일 경계: 어제는 만료, 오늘과 내일은 유효하다.
+
 test('만료일이 어제인 활성 키는 EXPIRED로 표시한다', () => {
   assert.equal(getApiKeyStatus({ status: 'ACTIVE', expires: yesterday }), 'EXPIRED');
 });
