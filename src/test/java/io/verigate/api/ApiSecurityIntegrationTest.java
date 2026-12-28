@@ -979,17 +979,42 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
-    void sentinelIncidentsAreIsolatedByTenant(@Autowired SentinelService sentinelService) throws Exception {
-        // 1. A회사 키로 사건을 하나 만든다.
-        mvc.perform(post("/v1/sentinel/events")
+    void sentinelIncidentsAreIsolatedByTenant(@Autowired SentinelService sentinelService,
+                                              @Autowired ApiKeyService keys) throws Exception {
+        // 1. B회사에 sentinel:write 권한이 있는 키를 발급한다.
+        String companyBRawKey = keys.issue(
+                "ten_00000001", "test", "company-b-sentinel", "test",
+                60, List.of("sentinel:write")
+        ).rawKey();
+
+        // 2. A회사 키로 사건을 만들고, 번호를 기억한다.
+        String bodyA = mvc.perform(post("/v1/sentinel/events")
                         .header("X-API-Key", DEMO_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String incidentNoA = JsonPath.read(bodyA, "$.incidentNo");
 
-        // 2. A회사는 자기 사건이 보이고, B회사는 아무것도 보이지 않아야 한다.
-        assertFalse(sentinelService.recent("ten_9f8a2c4e", 10).isEmpty());
-        assertTrue(sentinelService.recent("ten_00000001", 10).isEmpty());
+        // 3. B회사 키로도 사건을 만들고, 번호를 기억한다.
+        String bodyB = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", companyBRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String incidentNoB = JsonPath.read(bodyB, "$.incidentNo");
+
+        // 4. 각 회사의 사건 목록에는 자기 사건만 있고 상대 사건은 없어야 한다.
+        List<String> companyANos = sentinelService.recent("ten_9f8a2c4e", 100).stream()
+                .map(incident -> incident.incidentNo()).toList();
+        List<String> companyBNos = sentinelService.recent("ten_00000001", 100).stream()
+                .map(incident -> incident.incidentNo()).toList();
+
+        assertTrue(companyANos.contains(incidentNoA));
+        assertFalse(companyANos.contains(incidentNoB));
+        assertTrue(companyBNos.contains(incidentNoB));
+        assertFalse(companyBNos.contains(incidentNoA));
     }
 
     @Test
