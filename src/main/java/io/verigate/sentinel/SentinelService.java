@@ -40,9 +40,9 @@ public class SentinelService {
     }
 
     /**
-     * "INC-" + 대문자 16진수 8자 = 12자 (컬럼 길이 20 이내).
+     * "INC-" + 대문자 16진수 12자 = 16자 (컬럼 길이 20 이내).
      */
     private static String newIncidentNo() {
-        return "INC-" + UUID.randomUUID().toString().replace("-", "").substring(0,8).toUpperCase();
+        return "INC-" + UUID.randomUUID().toString().replace("-", "").substring(0,12).toUpperCase();
     }
 }

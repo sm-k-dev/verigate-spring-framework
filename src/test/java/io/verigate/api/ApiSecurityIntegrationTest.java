@@ -991,4 +991,19 @@ class ApiSecurityIntegrationTest {
         assertFalse(sentinelService.recent("ten_9f8a2c4e", 10).isEmpty());
         assertTrue(sentinelService.recent("ten_00000001", 10).isEmpty());
     }
+
+    @Test
+    @Transactional
+    void sentinelIncidentNoHasTwelveHexChars() throws Exception {
+        // 사건이 만들어지면 번호는 INC- 뒤에 대문자 16진수 12자리여야 한다.
+        String body = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String incidentNo = JsonPath.read(body, "$.incidentNo");
+        assertTrue(incidentNo.matches("INC-[0-9A-F]{12}"), incidentNo);
+    }
 }
