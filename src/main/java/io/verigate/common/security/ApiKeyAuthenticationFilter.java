@@ -12,6 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDate;
 
 /**
@@ -25,11 +26,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     private final ApiKeyService apiKeyService;
     private final RateLimiter rateLimiter;
     private final ApiErrorWriter errorWriter;
+    private final Clock clock;
 
-    public ApiKeyAuthenticationFilter(ApiKeyService apiKeyService, RateLimiter rateLimiter, ApiErrorWriter errorWriter) {
+    public ApiKeyAuthenticationFilter(ApiKeyService apiKeyService, RateLimiter rateLimiter, ApiErrorWriter errorWriter, Clock clock) {
         this.apiKeyService = apiKeyService;
         this.rateLimiter = rateLimiter;
         this.errorWriter = errorWriter;
+        this.clock = clock;
     }
 
     @Override
@@ -50,7 +53,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             errorWriter.write(request, response, ErrorCode.KEY_REVOKED, "폐기된 API Key입니다.");
             return;
         }
-        if (key.getExpiresAt() != null && key.getExpiresAt().isBefore(LocalDate.now())) {
+        if (key.getExpiresAt() != null && key.getExpiresAt().isBefore(LocalDate.now(clock))) {
             errorWriter.write(request, response, ErrorCode.KEY_EXPIRED, "만료된 API Key입니다.");
             return;
         }
