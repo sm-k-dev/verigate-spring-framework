@@ -1031,4 +1031,25 @@ class ApiSecurityIntegrationTest {
         String incidentNo = JsonPath.read(body, "$.incidentNo");
         assertTrue(incidentNo.matches("INC-[0-9A-F]{12}"), incidentNo);
     }
+
+    @Test
+    @Transactional
+    void disabledRuleDoesNotCreateIncident(@Autowired DataSource dataSource) throws Exception {
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+
+        // 1. 규칙을 끄기 전, SSRF 규칙으로 만들어진 사건 수를 기억한다.
+        Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM incident WHERE rule_id = ?", Integer.class, "RULE-SSRF-01");
+
+        // 2. SSRF 규칙을 끈다.
+        int updatedRows = jdbcTemplate.update("UPDATE detection_rule SET enabled = FALSE WHERE id = ?", "RULE-SSRF-01");
+        assertEquals(1, updatedRows);
+
+        // 3. 꺼진 규칙의 이벤트는 오류가 아니라 200이고, 사건은 만들어지지 않는다.
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidentCreated").value(false));
+    }
 }

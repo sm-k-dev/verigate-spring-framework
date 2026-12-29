@@ -85,7 +85,7 @@
 | 상황 | HTTP | 본문 |
 |---|---|---|
 | 규칙이 있는 이벤트 → 사건 생성 | 201 | `{ "incidentCreated": true, "incidentNo": "INC-XXXXXXXXXXXX", "message": "..." }` |
-| 규칙이 없는 이벤트 (오류가 아님) | 200 | `{ "incidentCreated": false, "incidentNo": null, "message": "..." }` |
+| 규칙이 없는 이벤트 (오류가 아님, 규칙이 꺼져 있는 이벤트도 같다.) | 200 | `{ "incidentCreated": false, "incidentNo": null, "message": "..." }` |
 | `eventType`이 비었거나 50자 초과 | 400 | `VALIDATION_FAILED` |
 | 키 없음 / 잘못된 키 | 401 | `MISSING_API_KEY` / `INVALID_API_KEY` |
 | `sentinel:write` 스코프 없음 | 403 | `INSUFFICIENT_SCOPE` |

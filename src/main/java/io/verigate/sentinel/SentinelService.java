@@ -24,12 +24,13 @@ public class SentinelService {
      * 맞는 규칙이 없으면 아무것도 만들지 않고 빈 값을 돌려준다.
      */
     public Optional<String> report(String tenantId, String eventType) {
-        return SentinelRule.fromEventType(eventType).map(rule -> {
-            String incidentNo = newIncidentNo();
-            incidentMapper.insert(incidentNo, tenantId, rule.id(), rule.severity().name(), rule.ruleName());
-
-            return incidentNo;
-        });
+        return SentinelRule.fromEventType(eventType)
+                .filter(rule -> Boolean.TRUE.equals(incidentMapper.isRuleEnabled(rule.id())))
+                .map(rule -> {
+                    String incidentNo = newIncidentNo();
+                    incidentMapper.insert(incidentNo, tenantId, rule.id(), rule.severity().name(), rule.ruleName());
+                    return incidentNo;
+                });
     }
 
     /**

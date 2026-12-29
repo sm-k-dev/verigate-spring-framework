@@ -34,4 +34,10 @@ public interface IncidentMapper {
             FROM incident WHERE tenant_id = #{tenantId} ORDER BY id DESC LIMIT #{limit}
             """)
     List<Incident> findRecentByTenant(String tenantId, int limit);
+
+    /**
+     * 규칙이 켜져 있으면 true, 꺼져 있으면 false. 규칙 행이 없으면 null.
+     */
+    @Select("SELECT enabled FROM detection_rule WHERE id = #{ruleId}")
+    Boolean isRuleEnabled(String ruleId);
 }
