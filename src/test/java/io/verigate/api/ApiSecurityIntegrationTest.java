@@ -800,6 +800,17 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
+    void issuedKeyExpiresNinetyDaysAfterIssue(@Autowired ApiKeyService keys) {
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e", "test", "issue-expiration-test", "test", 60, List.of("secret:scan")
+        );
+
+        // 발급 후 DB에서 다시 읽은 만료일이 고정된 발급일로부터 90일 뒤인지 확인한다.
+        assertEquals(TEST_TODAY.plusDays(90).toString(), issuedKey.key().expires());
+    }
+
+    @Test
+    @Transactional
     void expiredKeyIsRejected(@Autowired ApiKeyService keys,
                               @Autowired DataSource dataSource) throws Exception {
 
