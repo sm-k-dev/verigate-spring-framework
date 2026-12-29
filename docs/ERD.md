@@ -166,7 +166,7 @@ erDiagram
 |---|---|---|---|
 | `id` | BIGINT | PK | 자동 증가 |
 | `tenant_id` | VARCHAR(32) | (FK 없음) | 대상 조직. 비어 있으면 플랫폼 전체 작업 |
-| `actor` | VARCHAR(200) | | 작업한 사람의 이메일 |
+| `action` | VARCHAR(50) | | 작업 종류. `AuditAction` enum 이름: `SIGNUP`, `ISSUE_API_KEY`, `REVOKE_API_KEY`, `ROTATE_API_KEY`, `INCIDENT_CREATED` |
 | `action` | VARCHAR(50) | | 작업 종류. `AuditAction` enum 이름: `SIGNUP`, `ISSUE_API_KEY`, `REVOKE_API_KEY`, `ROTATE_API_KEY` |
 | `result` | VARCHAR(10) | | `SUCCESS` / `FAILURE` (기본 `SUCCESS`). 실패한 시도도 남긴다 |
 | `target` | VARCHAR(300) | | 대상 (예: `vg_live_98a1 (prod-backend)`). 키 원문처럼 보이는 값은 접두사만 남기고 가린다 |
@@ -419,7 +419,7 @@ erDiagram
 
 **incident — 보안 사건**. 규칙에 걸린 의심 활동입니다 (포털의 SentinelOps 화면).
 
-> 구현 현황: `detection_rule`과 `incident`는 SentinelOps 1차(`POST /v1/sentinel/events`)에서 구현했다. 아래 표는 설계안이며, 실제 컬럼은 `src/main/resources/db/schema.sql`이 기준이다. 규칙 켜기·끄기(`enabled`), 사건 목록·상태 변경 API, 포털 연결은 다음 작업이다.
+> 구현 현황: `detection_rule`과 `incident`는 SentinelOps 1차(`POST /v1/sentinel/events`)에서 구현했다. 규칙의 `enabled`는 사건 접수 때 반영하고, 사건이 만들어지면 감사 기록을 남긴다. 아래 표는 설계안이며, 실제 컬럼은 `src/main/resources/db/schema.sql`이 기준이다. 규칙 켜기·끄기를 바꾸는 API, 사건 목록·상태 변경 API, 포털 연결은 다음 작업이다.
 
 | 컬럼 | 타입 | 키 | 설명 |
 |---|---|---|---|
