@@ -10,6 +10,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.apache.ibatis.session.SqlSessionFactory;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
@@ -50,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Boots the same root + servlet context hierarchy that web.xml builds, with the real filter chain. */
 @SpringJUnitWebConfig
 @ContextHierarchy({
-        @ContextConfiguration(classes = RootConfig.class),
+        @ContextConfiguration(classes = {RootConfig.class, ApiSecurityIntegrationTest.FixedClockConfig.class}),
         @ContextConfiguration(classes = WebMvcConfig.class)
 })
 class ApiSecurityIntegrationTest {
@@ -58,6 +63,20 @@ class ApiSecurityIntegrationTest {
     private static final String DEMO_KEY = "vg_test_localdemo_0000000000000000";
     private static final String CI_KEY = DEMO_KEY + "_ci"; // secret:scan + domain:inspect only
     private static final String RULE_EVENT = "SSRF_ATTEMPT";
+
+    // 자정을 지나도 테스트 데이터와 인증 필터가 같은 날짜를 기준으로 판단한다.
+    private static final LocalDate TEST_TODAY = LocalDate.of(2026, 12, 16);
+
+    @Configuration
+    static class FixedClockConfig {
+
+        @Bean
+        @Primary
+        public Clock fixedClock() {
+            ZoneId zone = ZoneId.of("Asia/Seoul");
+            return Clock.fixed(TEST_TODAY.atStartOfDay(zone).toInstant(), zone);
+        }
+    }
 
     @Autowired
     WebApplicationContext wac;
@@ -717,7 +736,7 @@ class ApiSecurityIntegrationTest {
         // 2. 발급한 API Key의 만료일을 어제로 변경한다.
         int expiredRows = jdbcTemplate.update(
                 "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
-                LocalDate.now().minusDays(1),
+                TEST_TODAY.minusDays(1),
                 "ten_9f8a2c4e",
                 keyId
         );
@@ -781,6 +800,43 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
+    void issuedKeyExpiresNinetyDaysAfterIssue(@Autowired ApiKeyService keys) {
+        var issuedKey = keys.issue(
+                "ten_9f8a2c4e", "test", "issue-expiration-test", "test", 60, List.of("secret:scan")
+        );
+
+        // 발급 후 DB에서 다시 읽은 만료일이 고정된 발급일로부터 90일 뒤인지 확인한다.
+        assertEquals(TEST_TODAY.plusDays(90).toString(), issuedKey.key().expires());
+    }
+
+    @Test
+    @Transactional
+    void rotatedKeyExpiresNinetyDaysAfterRotation(@Autowired ApiKeyService keys,
+                                                  @Autowired DataSource dataSource) {
+        String tenantId = "ten_9f8a2c4e";
+        var issued = keys.issue(tenantId, "test", "rotation-expiration-test", "test", 60, List.of("secret:scan"));
+        long keyId = issued.key().id();
+
+        // 발급과 로테이션이 같은 날이라 기존 만료일을 그대로 두는 오류도 잡도록 날짜를 앞당긴다.
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        int updatedRows = jdbc.update(
+                "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
+                TEST_TODAY.minusDays(1), tenantId, keyId
+        );
+        assertEquals(1, updatedRows);
+
+        var rotated = keys.rotate(tenantId, "test", keyId);
+
+        LocalDate expected = TEST_TODAY.plusDays(90);
+        assertEquals(expected.toString(), rotated.key().expires());
+        assertEquals(expected, jdbc.queryForObject(
+                "SELECT expires_at FROM api_key WHERE tenant_id = ? AND id = ?",
+                LocalDate.class, tenantId, keyId
+        ));
+    }
+
+    @Test
+    @Transactional
     void expiredKeyIsRejected(@Autowired ApiKeyService keys,
                               @Autowired DataSource dataSource) throws Exception {
 
@@ -802,7 +858,7 @@ class ApiSecurityIntegrationTest {
 
         int updatedRows = jdbcTemplate.update(
                 "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
-                LocalDate.now().minusDays(1),
+                TEST_TODAY.minusDays(1),
                 "ten_9f8a2c4e",
                 keyId
         );
@@ -841,7 +897,7 @@ class ApiSecurityIntegrationTest {
 
         int updatedRows = jdbcTemplate.update(
                 "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
-                LocalDate.now(),
+                TEST_TODAY,
                 "ten_9f8a2c4e",
                 keyId
         );
