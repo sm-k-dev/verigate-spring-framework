@@ -1,5 +1,7 @@
 package io.verigate.api;
 
+import io.verigate.common.audit.AuditEntry;
+import io.verigate.common.audit.AuditService;
 import io.verigate.common.security.VerigateUser;
 import io.verigate.config.RootConfig;
 import io.verigate.config.WebMvcConfig;
@@ -1051,5 +1053,29 @@ class ApiSecurityIntegrationTest {
                         .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.incidentCreated").value(false));
+    }
+
+    @Test
+    @Transactional
+    void incidentCreationIsAudited(@Autowired AuditService auditService) throws Exception {
+        // 1. 사건을 하나 만든다.
+        String body = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String incidentNo = JsonPath.read(body, "$.incidentNo");
+
+        // 2. 감사 기록에 INCIDENT_CREATED가 남고, 대상에 방금 만든 사건 번호가 들어 있어야 한다.
+        List<AuditEntry> entries = auditService.recent("ten_9f8a2c4e", 50);
+        AuditEntry entry = entries.stream()
+                .filter(e -> e.target() != null && e.target().contains(incidentNo))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("감사 기록에 사건 번호가 없다: " + incidentNo));
+
+        assertEquals("INCIDENT_CREATED", entry.action());
+        assertEquals("SUCCESS", entry.result());
+        assertTrue(entry.actor().startsWith("api-key:"), entry.actor());
     }
 }
