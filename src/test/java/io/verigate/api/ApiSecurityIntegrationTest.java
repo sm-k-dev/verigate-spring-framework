@@ -10,6 +10,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.apache.ibatis.session.SqlSessionFactory;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
@@ -50,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Boots the same root + servlet context hierarchy that web.xml builds, with the real filter chain. */
 @SpringJUnitWebConfig
 @ContextHierarchy({
-        @ContextConfiguration(classes = RootConfig.class),
+        @ContextConfiguration(classes = {RootConfig.class, ApiSecurityIntegrationTest.FixedClockConfig.class}),
         @ContextConfiguration(classes = WebMvcConfig.class)
 })
 class ApiSecurityIntegrationTest {
@@ -58,6 +63,20 @@ class ApiSecurityIntegrationTest {
     private static final String DEMO_KEY = "vg_test_localdemo_0000000000000000";
     private static final String CI_KEY = DEMO_KEY + "_ci"; // secret:scan + domain:inspect only
     private static final String RULE_EVENT = "SSRF_ATTEMPT";
+
+    // 자정을 지나도 테스트 데이터와 인증 필터가 같은 날짜를 기준으로 판단한다.
+    private static final LocalDate TEST_TODAY = LocalDate.of(2026, 12, 16);
+
+    @Configuration
+    static class FixedClockConfig {
+
+        @Bean
+        @Primary
+        public Clock fixedClock() {
+            ZoneId zone = ZoneId.of("Asia/Seoul");
+            return Clock.fixed(TEST_TODAY.atStartOfDay(zone).toInstant(), zone);
+        }
+    }
 
     @Autowired
     WebApplicationContext wac;
@@ -717,7 +736,7 @@ class ApiSecurityIntegrationTest {
         // 2. 발급한 API Key의 만료일을 어제로 변경한다.
         int expiredRows = jdbcTemplate.update(
                 "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
-                LocalDate.now().minusDays(1),
+                TEST_TODAY.minusDays(1),
                 "ten_9f8a2c4e",
                 keyId
         );
@@ -802,7 +821,7 @@ class ApiSecurityIntegrationTest {
 
         int updatedRows = jdbcTemplate.update(
                 "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
-                LocalDate.now().minusDays(1),
+                TEST_TODAY.minusDays(1),
                 "ten_9f8a2c4e",
                 keyId
         );
@@ -841,7 +860,7 @@ class ApiSecurityIntegrationTest {
 
         int updatedRows = jdbcTemplate.update(
                 "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
-                LocalDate.now(),
+                TEST_TODAY,
                 "ten_9f8a2c4e",
                 keyId
         );
