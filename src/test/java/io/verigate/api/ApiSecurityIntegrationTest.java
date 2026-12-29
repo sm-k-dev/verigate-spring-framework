@@ -811,6 +811,32 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
+    void rotatedKeyExpiresNinetyDaysAfterRotation(@Autowired ApiKeyService keys,
+                                                  @Autowired DataSource dataSource) {
+        String tenantId = "ten_9f8a2c4e";
+        var issued = keys.issue(tenantId, "test", "rotation-expiration-test", "test", 60, List.of("secret:scan"));
+        long keyId = issued.key().id();
+
+        // 발급과 로테이션이 같은 날이라 기존 만료일을 그대로 두는 오류도 잡도록 날짜를 앞당긴다.
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        int updatedRows = jdbc.update(
+                "UPDATE api_key SET expires_at = ? WHERE tenant_id = ? AND id = ?",
+                TEST_TODAY.minusDays(1), tenantId, keyId
+        );
+        assertEquals(1, updatedRows);
+
+        var rotated = keys.rotate(tenantId, "test", keyId);
+
+        LocalDate expected = TEST_TODAY.plusDays(90);
+        assertEquals(expected.toString(), rotated.key().expires());
+        assertEquals(expected, jdbc.queryForObject(
+                "SELECT expires_at FROM api_key WHERE tenant_id = ? AND id = ?",
+                LocalDate.class, tenantId, keyId
+        ));
+    }
+
+    @Test
+    @Transactional
     void expiredKeyIsRejected(@Autowired ApiKeyService keys,
                               @Autowired DataSource dataSource) throws Exception {
 
