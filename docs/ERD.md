@@ -166,8 +166,8 @@ erDiagram
 |---|---|---|---|
 | `id` | BIGINT | PK | 자동 증가 |
 | `tenant_id` | VARCHAR(32) | (FK 없음) | 대상 조직. 비어 있으면 플랫폼 전체 작업 |
-| `actor` | VARCHAR(200) | | 작업한 사람의 이메일 |
-| `action` | VARCHAR(50) | | 작업 종류. `AuditAction` enum 이름: `SIGNUP`, `ISSUE_API_KEY`, `REVOKE_API_KEY`, `ROTATE_API_KEY` |
+| `actor` | VARCHAR(200) | | 작업 주체. 사람이면 이메일, API 키면 `api-key:이름#키번호` |
+| `action` | VARCHAR(50) | | 작업 종류. `AuditAction` enum 이름: `SIGNUP`, `ISSUE_API_KEY`, `REVOKE_API_KEY`, `ROTATE_API_KEY`, `INCIDENT_CREATED` |
 | `result` | VARCHAR(10) | | `SUCCESS` / `FAILURE` (기본 `SUCCESS`). 실패한 시도도 남긴다 |
 | `target` | VARCHAR(300) | | 대상 (예: `vg_live_98a1 (prod-backend)`). 키 원문처럼 보이는 값은 접두사만 남기고 가린다 |
 | `request_id` | VARCHAR(64) | | 요청 추적 번호 (`X-Request-Id`). 요청 밖에서 기록하면 비어 있음 |
@@ -176,7 +176,7 @@ erDiagram
 
 인덱스 `idx_audit_log_tenant (tenant_id, id)`: 조직별 최신순 조회용.
 
-**FK를 걸지 않은 이유**: 감사 기록은 조직이나 계정이 지워진 뒤에도 남아야 합니다. FK를 걸면 조직 삭제가 막히거나 기록이 같이 지워집니다. 그래서 `actor`에도 계정 ID 대신 이메일을 그대로 남깁니다.
+**FK를 걸지 않은 이유**: 감사 기록은 조직이나 계정이 지워진 뒤에도 남아야 합니다. FK를 걸면 조직 삭제가 막히거나 기록이 같이 지워집니다. 그래서 `actor`에도 계정 ID 대신 이메일(사람) 또는 `api-key:이름#키번호`(API 키)를 그대로 남깁니다.
 
 지금 기록은 쌓이지만 포털의 감사 로그 화면은 아직 데모 데이터를 보여 줍니다.
 
@@ -419,7 +419,7 @@ erDiagram
 
 **incident — 보안 사건**. 규칙에 걸린 의심 활동입니다 (포털의 SentinelOps 화면).
 
-> 구현 현황: `detection_rule`과 `incident`는 SentinelOps 1차(`POST /v1/sentinel/events`)에서 구현했다. 아래 표는 설계안이며, 실제 컬럼은 `src/main/resources/db/schema.sql`이 기준이다. 규칙 켜기·끄기(`enabled`), 사건 목록·상태 변경 API, 포털 연결은 다음 작업이다.
+> 구현 현황: `detection_rule`과 `incident`는 SentinelOps 1차(`POST /v1/sentinel/events`)에서 구현했다. 규칙의 `enabled`는 사건 접수 때 반영하고, 사건이 만들어지면 감사 기록을 남긴다. 아래 표는 설계안이며, 실제 컬럼은 `src/main/resources/db/schema.sql`이 기준이다. 규칙 켜기·끄기를 바꾸는 API, 사건 목록·상태 변경 API, 포털 연결은 다음 작업이다.
 
 | 컬럼 | 타입 | 키 | 설명 |
 |---|---|---|---|

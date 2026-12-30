@@ -5,5 +5,6 @@ public enum AuditAction {
     SIGNUP,
     ISSUE_API_KEY,
     REVOKE_API_KEY,
-    ROTATE_API_KEY
+    ROTATE_API_KEY,
+    INCIDENT_CREATED
 }

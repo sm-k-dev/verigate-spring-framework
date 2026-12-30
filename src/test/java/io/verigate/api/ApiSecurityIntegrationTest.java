@@ -1,5 +1,7 @@
 package io.verigate.api;
 
+import io.verigate.common.audit.AuditEntry;
+import io.verigate.common.audit.AuditService;
 import io.verigate.common.security.VerigateUser;
 import io.verigate.config.RootConfig;
 import io.verigate.config.WebMvcConfig;
@@ -1035,16 +1037,113 @@ class ApiSecurityIntegrationTest {
 
     @Test
     @Transactional
-    void sentinelIncidentsAreIsolatedByTenant(@Autowired SentinelService sentinelService) throws Exception {
-        // 1. A회사 키로 사건을 하나 만든다.
+    void sentinelIncidentsAreIsolatedByTenant(@Autowired SentinelService sentinelService,
+                                              @Autowired ApiKeyService keys) throws Exception {
+        // 1. B회사에 sentinel:write 권한이 있는 키를 발급한다.
+        String companyBRawKey = keys.issue(
+                "ten_00000001", "test", "company-b-sentinel", "test",
+                60, List.of("sentinel:write")
+        ).rawKey();
+
+        // 2. A회사 키로 사건을 만들고, 번호를 기억한다.
+        String bodyA = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String incidentNoA = JsonPath.read(bodyA, "$.incidentNo");
+
+        // 3. B회사 키로도 사건을 만들고, 번호를 기억한다.
+        String bodyB = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", companyBRawKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String incidentNoB = JsonPath.read(bodyB, "$.incidentNo");
+
+        // 4. 각 회사의 사건 목록에는 자기 사건만 있고 상대 사건은 없어야 한다.
+        List<String> companyANos = sentinelService.recent("ten_9f8a2c4e", 100).stream()
+                .map(incident -> incident.incidentNo()).toList();
+        List<String> companyBNos = sentinelService.recent("ten_00000001", 100).stream()
+                .map(incident -> incident.incidentNo()).toList();
+
+        assertTrue(companyANos.contains(incidentNoA));
+        assertFalse(companyANos.contains(incidentNoB));
+        assertTrue(companyBNos.contains(incidentNoB));
+        assertFalse(companyBNos.contains(incidentNoA));
+    }
+
+    @Test
+    @Transactional
+    void sentinelIncidentNoHasTwelveHexChars() throws Exception {
+        // 사건이 만들어지면 번호는 INC- 뒤에 대문자 16진수 12자리여야 한다.
+        String body = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String incidentNo = JsonPath.read(body, "$.incidentNo");
+        assertTrue(incidentNo.matches("INC-[0-9A-F]{12}"), incidentNo);
+    }
+
+    @Test
+    @Transactional
+    void disabledRuleDoesNotCreateIncident(@Autowired DataSource dataSource) throws Exception {
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+
+        // 1. 규칙을 끄기 전, SSRF 규칙으로 만들어진 사건 수를 기억한다.
+        Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM incident WHERE rule_id = ?", Integer.class, "RULE-SSRF-01");
+
+        // 2. SSRF 규칙을 끈다.
+        int updatedRows = jdbcTemplate.update("UPDATE detection_rule SET enabled = FALSE WHERE id = ?", "RULE-SSRF-01");
+        assertEquals(1, updatedRows);
+
+        // 3. 꺼진 규칙의 이벤트는 오류가 아니라 200이고, 사건은 만들어지지 않는다.
         mvc.perform(post("/v1/sentinel/events")
                         .header("X-API-Key", DEMO_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidentCreated").value(false));
+
+        // 4. DB에도 사건이 새로 저장되지 않았는지 같은 조건으로 다시 센다
+        Integer after = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM incident WHERE rule_id = ?", Integer.class, "RULE-SSRF-01");
+        assertEquals(before, after);
+
+        // 5. 다른 규칙은 영향을 받지 않아 여전히 사건이 만들어진다.
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"SECRET_LEAK\"}"))
                 .andExpect(status().isCreated());
 
-        // 2. A회사는 자기 사건이 보이고, B회사는 아무것도 보이지 않아야 한다.
-        assertFalse(sentinelService.recent("ten_9f8a2c4e", 10).isEmpty());
-        assertTrue(sentinelService.recent("ten_00000001", 10).isEmpty());
+    }
+
+    @Test
+    @Transactional
+    void incidentCreationIsAudited(@Autowired AuditService auditService) throws Exception {
+        // 1. 사건을 하나 만든다.
+        String body = mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String incidentNo = JsonPath.read(body, "$.incidentNo");
+
+        // 2. 감사 기록에 INCIDENT_CREATED가 남고, 대상에 방금 만든 사건 번호가 들어 있어야 한다.
+        List<AuditEntry> entries = auditService.recent("ten_9f8a2c4e", 50);
+        AuditEntry entry = entries.stream()
+                .filter(e -> e.target() != null && e.target().contains(incidentNo))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("감사 기록에 사건 번호가 없다: " + incidentNo));
+
+        assertEquals("INCIDENT_CREATED", entry.action());
+        assertEquals("SUCCESS", entry.result());
+        assertTrue(entry.actor().startsWith("api-key:"), entry.actor());
     }
 }

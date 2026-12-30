@@ -1,5 +1,6 @@
 package io.verigate.module;
 
+import io.verigate.common.security.ApiKeyPrincipal;
 import io.verigate.common.tenant.TenantContext;
 import io.verigate.sentinel.SentinelService;
 
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,8 +36,8 @@ public class SentinelController {
 
     @PostMapping("/v1/sentinel/events")
     @PreAuthorize("hasAuthority('SCOPE_sentinel:write')")
-    public ResponseEntity<EventResult> receive(@Valid @RequestBody EventRequest req) {
-        Optional<String> incidentNo = sentinelService.report(TenantContext.require(), req.eventType());
+    public ResponseEntity<EventResult> receive(@Valid @RequestBody EventRequest req, @AuthenticationPrincipal ApiKeyPrincipal key) {
+        Optional<String> incidentNo = sentinelService.report(TenantContext.require(), "api-key:" + key.keyName() + "#" + key.keyId(), req.eventType());
         if (incidentNo.isPresent()) {
             return ResponseEntity.status(HttpStatus.CREATED).body(new EventResult(true, incidentNo.get(), "사건이 기록되었습니다."));
         }

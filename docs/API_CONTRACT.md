@@ -84,14 +84,15 @@
 
 | 상황 | HTTP | 본문 |
 |---|---|---|
-| 규칙이 있는 이벤트 → 사건 생성 | 201 | `{ "incidentCreated": true, "incidentNo": "INC-XXXXXXXX", "message": "..." }` |
-| 규칙이 없는 이벤트 (오류가 아님) | 200 | `{ "incidentCreated": false, "incidentNo": null, "message": "..." }` |
+| 규칙이 있는 이벤트 → 사건 생성 | 201 | `{ "incidentCreated": true, "incidentNo": "INC-XXXXXXXXXXXX", "message": "..." }` |
+| 규칙이 없거나 꺼져 있는 이벤트 (오류가 아님) | 200 | `{ "incidentCreated": false, "incidentNo": null, "message": "..." }` |
 | `eventType`이 비었거나 50자 초과 | 400 | `VALIDATION_FAILED` |
 | 키 없음 / 잘못된 키 | 401 | `MISSING_API_KEY` / `INVALID_API_KEY` |
 | `sentinel:write` 스코프 없음 | 403 | `INSUFFICIENT_SCOPE` |
 
 현재 규칙(`eventType`): `SSRF_ATTEMPT`(HIGH), `SECRET_LEAK`(CRITICAL), `KEY_BRUTE_FORCE`(MEDIUM). 사건의 위험도는 요청자가 정하지 않고 규칙에서 가져온다.
 규칙이 없는 이벤트를 404로 돌려주지 않는 이유: 정상 이벤트 대부분은 사건이 아니라서, 오류로 두면 호출하는 쪽이 재시도하거나 오류로 집계하게 된다.
+규칙은 `detection_rule.enabled`로 켜고 끈다. 사건이 만들어질 때마다 감사 기록(`INCIDENT_CREATED`)이 남는다.
 
 ## 알려 두는 범위
 - 404/405/415/406은 **API 경로(`/v1/**`, `/portal/api/**`)에서만** 이 형식이다. 화면(JSP) 경로의 오류는 기존 오류 페이지 방식 그대로다.
