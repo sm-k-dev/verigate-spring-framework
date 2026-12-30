@@ -4,6 +4,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
+import java.time.Clock;
 import java.time.LocalDate;
 
 /**
@@ -13,10 +14,16 @@ import java.time.LocalDate;
 @Controller
 public class PageController {
 
+    private final Clock clock;
+
+    public PageController(Clock clock) {
+        this.clock = clock;
+    }
+
     //API 키 만료 상태를 서버의 인증 기준과 동일한 날짜로 판단하도록 전달한다.
     @ModelAttribute("serverToday")
     public String serverToday() {
-        return LocalDate.now().toString();
+        return LocalDate.now(clock).toString();
     }
 
     @GetMapping("/")

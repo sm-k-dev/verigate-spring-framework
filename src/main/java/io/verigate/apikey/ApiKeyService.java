@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
@@ -30,11 +31,13 @@ public class ApiKeyService {
 
     private final ApiKeyMapper mapper;
     private final AuditService auditService;
+    private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public ApiKeyService(ApiKeyMapper mapper, AuditService auditService) {
+    public ApiKeyService(ApiKeyMapper mapper, AuditService auditService, Clock clock) {
         this.mapper = mapper;
         this.auditService = auditService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +55,7 @@ public class ApiKeyService {
         row.keyHash = sha256(raw);
         row.scopes = String.join(",", scopes);
         row.ratePerMinute = ratePerMinute;
-        row.expiresAt = LocalDate.now().plusDays(VALID_DAYS);
+        row.expiresAt = LocalDate.now(clock).plusDays(VALID_DAYS);
         mapper.insert(row);
         auditService.record(tenantId, actor, AuditAction.ISSUE_API_KEY, row.keyPrefix + " (" + row.name + ")");
         return new IssuedKey(ApiKeyView.from(mapper.findByTenantAndId(tenantId, row.id)), raw);
@@ -68,7 +71,7 @@ public class ApiKeyService {
         row.keyHash = sha256(raw);
         row.scopes = String.join(",", scopes);
         row.ratePerMinute = ratePerMinute;
-        row.expiresAt = LocalDate.now().plusDays(VALID_DAYS);
+        row.expiresAt = LocalDate.now(clock).plusDays(VALID_DAYS);
         mapper.insert(row);
     }
 
@@ -88,7 +91,7 @@ public class ApiKeyService {
         }
         String env = key.getKeyPrefix().startsWith("vg_test_") ? "test" : "live";
         String raw = generate(env);
-        mapper.rotate(tenantId, id, prefixOf(raw), sha256(raw), LocalDate.now().plusDays(VALID_DAYS));
+        mapper.rotate(tenantId, id, prefixOf(raw), sha256(raw), LocalDate.now(clock).plusDays(VALID_DAYS));
         auditService.record(tenantId, actor, AuditAction.ROTATE_API_KEY, key.getName() + " -> " + prefixOf(raw));
         return new IssuedKey(ApiKeyView.from(mapper.findByTenantAndId(tenantId, id)), raw);
     }

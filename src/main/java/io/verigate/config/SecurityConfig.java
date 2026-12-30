@@ -24,6 +24,8 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.config.web.PathPatternRequestMatcherBuilderFactoryBean;
 
+import java.time.Clock;
+
 /**
  * Two independent SecurityFilterChains, matched in @Order:
  * <ol>
@@ -59,10 +61,10 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain apiFilterChain(HttpSecurity http, ApiKeyService apiKeyService,
-                                              RateLimiter rateLimiter, ApiErrorWriter errorWriter) throws Exception {
+                                              RateLimiter rateLimiter, ApiErrorWriter errorWriter, Clock clock) throws Exception {
         // NOTE: created with `new`, not as a @Bean — otherwise a servlet container auto-registration
         // (Boot does this) would run it a second time outside the chain.
-        ApiKeyAuthenticationFilter apiKeyFilter = new ApiKeyAuthenticationFilter(apiKeyService, rateLimiter, errorWriter);
+        ApiKeyAuthenticationFilter apiKeyFilter = new ApiKeyAuthenticationFilter(apiKeyService, rateLimiter, errorWriter, clock);
 
         http.securityMatcher("/v1/**")
             .csrf(csrf -> csrf.disable())
