@@ -1109,6 +1109,18 @@ class ApiSecurityIntegrationTest {
                         .content("{\"eventType\":\"" + RULE_EVENT + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.incidentCreated").value(false));
+
+        // 4. DB에도 사건이 새로 저장되지 않았는지 같은 조건으로 다시 센다
+        Integer after = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM incident WHERE rule_id = ?", Integer.class, "RULE-SSRF-01");
+        assertEquals(before, after);
+
+        // 5. 다른 규칙은 영향을 받지 않아 여전히 사건이 만들어진다.
+        mvc.perform(post("/v1/sentinel/events")
+                        .header("X-API-Key", DEMO_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventType\":\"SECRET_LEAK\"}"))
+                .andExpect(status().isCreated());
+
     }
 
     @Test
