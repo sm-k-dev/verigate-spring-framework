@@ -38,12 +38,12 @@ public class RootConfig {
         return new PropertySourcesPlaceholderConfigurer();
     }
 
-/**
- * API Key 발급, 만료 여부 판단 및 화면 표시에서 사용할 공통 시계.
- * 기존 서버 기본 시간대를 유지하고 테스트에서는 고정 시계롤 교체할 수 있도록 한다.
- */
-@Bean
-public Clock clock() {
-    return Clock.systemDefaultZone();
+    /**
+     * API Key 발급, 만료 여부 판단 및 화면 표시에서 사용할 공통 시계.
+     * 기존 서버 기본 시간대를 유지하고 테스트에서는 고정 시계로 교체할 수 있도록 한다.
+     */
+    @Bean
+    public Clock clock() {
+        return Clock.systemDefaultZone();
     }
 }
