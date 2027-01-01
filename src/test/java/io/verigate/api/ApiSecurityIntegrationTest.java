@@ -423,6 +423,19 @@ class ApiSecurityIntegrationTest {
     }
 
     @Test
+    void memberPageProvidesServerTodayFromClock() throws Exception {
+        //1. 로그인한 고객사 관리자로 마이페이지 화면을 요청한다.
+        mvc.perform(get("/member").with(orgAdmin()))
+
+                //2. 요청이 성공하고 마이페이지 화면이 반환되는지 확인한다.
+                .andExpect(status().isOk())
+                .andExpect(view().name("member"))
+
+                //3. 고정 Clock의 날짜가 serverToday 문자열로 전달되는지 확인한다.
+                .andExpect(model().attribute("serverToday", TEST_TODAY.toString()));
+    }
+
+    @Test
     void adminRequiresPlatformOps() throws Exception {
         mvc.perform(get("/admin").with(orgAdmin())).andExpect(status().isForbidden());
     }
