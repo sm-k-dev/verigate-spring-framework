@@ -50,6 +50,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -406,6 +407,32 @@ class ApiSecurityIntegrationTest {
                 .andExpect(redirectedUrlPattern("**/auth/login"));
         mvc.perform(get("/portal/api/keys")).andExpect(status().isUnauthorized());
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("brand"));
+    }
+
+    @Test
+    void portalProvidesServerTodayFromClock() throws Exception {
+        //1. 로그인한 고객사 관리자로 포털 화면을 요청한다.
+        mvc.perform(get("/portal").with(orgAdmin()))
+
+                //2. 요청이 성공하고 포털 화면이 반환되는지 확인한다.
+                .andExpect(status().isOk())
+                .andExpect(view().name("portal"))
+
+                //3. 고정 Clock의 날짜가 serverToday 문자열로 전달되는지 확인한다.
+                .andExpect(model().attribute("serverToday", TEST_TODAY.toString()));
+    }
+
+    @Test
+    void memberPageProvidesServerTodayFromClock() throws Exception {
+        //1. 로그인한 고객사 관리자로 마이페이지 화면을 요청한다.
+        mvc.perform(get("/member").with(orgAdmin()))
+
+                //2. 요청이 성공하고 마이페이지 화면이 반환되는지 확인한다.
+                .andExpect(status().isOk())
+                .andExpect(view().name("member"))
+
+                //3. 고정 Clock의 날짜가 serverToday 문자열로 전달되는지 확인한다.
+                .andExpect(model().attribute("serverToday", TEST_TODAY.toString()));
     }
 
     @Test
